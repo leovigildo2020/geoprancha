@@ -34,6 +34,7 @@ js/main.js          ligação da interface (ações, teclado, abas), projeto de 
 sw.js               cache do app (página e código sempre do mesmo cache da versão) e cache de tiles
 tools/build_single.py  gera dist/GeoPrancha.html em arquivo único (sem GPS/offline)
 tests/smoke_test.py    teste de ponta a ponta com Playwright
+apk/                   app Android (Capacitor) que embute o app web; gerado por .github/workflows/apk.yml
 ```
 
 Os scripts são clássicos (não são módulos ES) e compartilham o escopo global. **A ordem em `index.html` importa:** core → io → layout → symbology → identify → gps → offline → projects → main.
@@ -69,4 +70,5 @@ Se o Chromium do Playwright não puder ser baixado no ambiente, ao menos rode `n
 
 - O GeoPDF depende do formato do PDF gerado pelo jsPDF 2.5.1. Se atualizar o jsPDF, rode o teste da prancha GeoPDF.
 - Mapas Google podem bloquear CORS. O app tenta um “modo compatível” automaticamente (`noCorsKeys` em `core.js`), e nesse caso a exportação de imagem com esse fundo falha.
+- **APK Android:** não edite `apk/www` (cópia gerada). Código que só vale no APK usa `NATIVE` (definido em `gps.js`); no APK o GPS usa o plugin `BackgroundGeolocation` (grava com a tela apagada). Detalhes em `apk/README.md`.
 - Não habilite download em massa de tiles de OSM, OpenTopoMap ou Carto: as políticas desses serviços proíbem (`NO_BULK` em `offline.js`).

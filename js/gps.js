@@ -6,6 +6,11 @@
    ===================================================================== */
 const GPS={watch:null,last:null,session:null,follow:true,collecting:null,wake:null,errShown:false};
 const GPS_DEF={mode:'vertice',geom:'poligono',maxAcc:10,minDist:3,nAvg:10};
+/* No app Android (APK/Capacitor) o GPS roda num serviço em primeiro plano: a gravação continua com a tela apagada. */
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const BGGEO=NATIVE&&Capacitor.Plugins&&Capacitor.Plugins.BackgroundGeolocation||null;
+const GPS_RELAX_MS=20000; // sem ponto aceito há esse tempo: aceita leitura um pouco pior para não deixar buraco na trilha
+function gpsPrefs(){ try{ return JSON.parse(localStorage.getItem('geoprancha:gpsCfg')||'{}')||{}; }catch(e){ return {}; } }
 const GPS_TRACK_ST=Object.assign(DEF_STYLE(),{showVtx:true,vtxPrefix:'P-',showDist:true,showArea:true,labelColor:'#0b4f5c',labelSize:12,vtxColor:'#0891b2'});
 const gpsSource=new ol.source.Vector();
 const gpsLayer=new ol.layer.Vector({source:gpsSource,zIndex:990,style:f=>{
@@ -26,22 +31,30 @@ function gpsSecureOK(){ if(!('geolocation' in navigator)){ toast('Este navegador
 
 /* Escuta da posição */
 function gpsWatchStart(){ if(GPS.watch!==null) return; GPS.errShown=false;
-  GPS.watch=navigator.geolocation.watchPosition(gpsOnPos,gpsOnErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000}); gpsRender(); }
-function gpsWatchStop(){ if(GPS.watch!==null) navigator.geolocation.clearWatch(GPS.watch); GPS.watch=null; GPS.last=null; gpsSource.clear(); gpsRender(); }
+  if(BGGEO){ GPS.watch='…'; BGGEO.addWatcher({backgroundTitle:'GeoPrancha · caminhamento GPS',backgroundMessage:'Gravando sua posição. Toque para voltar ao app.',requestPermissions:true,stale:false,distanceFilter:0},(loc,err)=>{
+      if(err) return gpsOnErr({code:err.code==='NOT_AUTHORIZED'?1:2,message:err.message||String(err)});
+      if(loc) gpsOnPos({coords:{longitude:loc.longitude,latitude:loc.latitude,accuracy:loc.accuracy,altitude:loc.altitude},timestamp:loc.time||Date.now()}); })
+      .then(id=>{ if(GPS.watch==='…') GPS.watch=id; else BGGEO.removeWatcher({id}); }).catch(e=>{ GPS.watch=null; toast('Não foi possível ligar o GPS: '+(e.message||e),6500); gpsRender(); }); }
+  else GPS.watch=navigator.geolocation.watchPosition(gpsOnPos,gpsOnErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  gpsRender(); }
+function gpsWatchStop(){ if(GPS.watch!==null){ if(BGGEO){ if(GPS.watch!=='…') BGGEO.removeWatcher({id:GPS.watch}).catch(()=>{}); } else navigator.geolocation.clearWatch(GPS.watch); } GPS.watch=null; GPS.last=null; gpsSource.clear(); gpsRender(); }
 function gpsOnPos(p){ const ll=[p.coords.longitude,p.coords.latitude]; GPS.last={ll,acc:p.coords.accuracy,t:p.timestamp,alt:p.coords.altitude};
   const c=llToMap(ll); gpsSource.clear(); const r=p.coords.accuracy/gpu(S.crs,c);
   gpsSource.addFeatures([new ol.Feature({geometry:new ol.geom.Circle(c,r),k:'acc'}),new ol.Feature({geometry:new ol.geom.Point(c),k:'pos'})]);
   if(GPS.follow) map.getView().animate({center:c,duration:250});
   const s=GPS.session;
   if(GPS.collecting){ const C=GPS.collecting; if(p.coords.accuracy<=s.maxAcc*1.5) C.readings.push({ll,acc:p.coords.accuracy}); else C.rejected++; if(C.readings.length>=C.need) gpsFinishVertex(); }
-  else if(s&&!s.paused&&s.mode==='continuo'&&p.coords.accuracy<=s.maxAcc){ const lp=s.pts[s.pts.length-1]; if(!lp||llDist(lp.ll,ll)>=s.minDist) gpsAddPoint({ll,acc:p.coords.accuracy,t:p.timestamp}); }
+  else if(s&&!s.paused&&s.mode==='continuo'){ const lp=s.pts[s.pts.length-1], acc=p.coords.accuracy;
+    const ok=acc<=s.maxAcc||(p.timestamp-(lp?lp.t:s.started)>GPS_RELAX_MS&&acc<=Math.max(25,s.maxAcc*2.5));
+    if(!ok){ s.rej=(s.rej||0)+1; } else if(!lp||llDist(lp.ll,ll)>=s.minDist) gpsAddPoint({ll,acc,t:p.timestamp}); }
   gpsRender(); }
 function gpsOnErr(e){ if(e.code!==1&&GPS.last&&Date.now()-GPS.last.t<30000) return; /* falha momentânea com posição recente: ignora */ const msg={1:'Permissão de localização negada. Libere a localização para este site nas configurações do navegador.',2:'Posição indisponível. Vá para céu aberto e verifique se o GPS do aparelho está ligado.',3:'O GPS demorou a responder. Continuando a tentar…'}[e.code]||e.message;
   if(e.code===1){ gpsWatchStop(); } if(!GPS.errShown||e.code===1){ toast(msg,6500); GPS.errShown=true; } gpsRender(); }
 
 /* Sessão de caminhamento */
-function gpsNewSession(){ GPS.session=Object.assign({id:uid(),started:Date.now(),pts:[],paused:false},GPS_DEF,gpsReadSettings()); gpsSave(); gpsUpdateTrack(); gpsRender(); requestWake(); GPS.follow=true; if(map.getView().getZoom()<17) map.getView().animate({zoom:18,duration:400});
-  toast(GPS.session.mode==='vertice'?'Caminhamento iniciado. Pare em cada vértice e toque em “Coletar vértice”.':'Caminhamento iniciado. Caminhe pelo perímetro; os pontos são gravados sozinhos.',5000); }
+function gpsNewSession(){ const cfg=Object.assign({},GPS_DEF,gpsPrefs(),gpsReadSettings()); try{ localStorage.setItem('geoprancha:gpsCfg',JSON.stringify(cfg)); }catch(e){}
+  GPS.session=Object.assign({id:uid(),started:Date.now(),pts:[],paused:false,rej:0},cfg); gpsSave(); gpsUpdateTrack(); gpsRender(); requestWake(); GPS.follow=true; if(map.getView().getZoom()<17) map.getView().animate({zoom:18,duration:400});
+  toast(GPS.session.mode==='vertice'?'Caminhamento iniciado. Pare em cada vértice e toque em “Coletar vértice”.':'Caminhamento iniciado. Caminhe pelo perímetro; os pontos são gravados sozinhos.'+(NATIVE?' Pode apagar a tela: a gravação continua.':''),5000); }
 function gpsReadSettings(){ const o={}; const g=id=>$(id); if(g('#gpMode')) o.mode=$('#gpMode [aria-pressed="true"]')?.dataset.v||GPS_DEF.mode; if(g('#gpGeom')) o.geom=$('#gpGeom [aria-pressed="true"]')?.dataset.v||GPS_DEF.geom;
   if(g('#gpMaxAcc')) o.maxAcc=parseNum($('#gpMaxAcc').value)||GPS_DEF.maxAcc; if(g('#gpMinDist')) o.minDist=parseNum($('#gpMinDist').value)||GPS_DEF.minDist; if(g('#gpNAvg')) o.nAvg=Math.max(1,Math.round(parseNum($('#gpNAvg').value)||GPS_DEF.nAvg)); return o; }
 function gpsAddPoint(pt){ GPS.session.pts.push(pt); gpsSave(); gpsUpdateTrack(); if(navigator.vibrate) navigator.vibrate(40); }
@@ -76,24 +89,27 @@ function gpsFinish(){ const s=GPS.session; if(!s) return; const st=gpsStats(); c
 function gpsCancel(){ modal({title:'Descartar caminhamento',body:`<p style="margin:0">Descartar os ${gpsPts().length} ponto(s) coletados?</p>`,buttons:[{label:'Manter'},{label:'Descartar',primary:true,action:()=>{ GPS.session=null; GPS.collecting=null; gpsSave(); trackSource.clear(); releaseWake(); gpsRender(); }}]}); }
 
 /* Tela ligada durante a coleta (o navegador suspende o GPS com a tela apagada) */
-async function requestWake(){ try{ if('wakeLock' in navigator&&!GPS.wake) { GPS.wake=await navigator.wakeLock.request('screen'); GPS.wake.addEventListener('release',()=>{ GPS.wake=null; }); } }catch(e){} }
+async function requestWake(){ if(NATIVE) return; /* no APK a tela pode apagar */ try{ if('wakeLock' in navigator&&!GPS.wake) { GPS.wake=await navigator.wakeLock.request('screen'); GPS.wake.addEventListener('release',()=>{ GPS.wake=null; }); } }catch(e){} }
 function releaseWake(){ try{ GPS.wake&&GPS.wake.release(); }catch(e){} GPS.wake=null; }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&GPS.session) requestWake(); });
+/* No navegador, tela apagada ou outro app em primeiro plano suspende o GPS: a trilha fica com um trecho reto. Avisa ao voltar. */
+document.addEventListener('visibilitychange',()=>{ const s=GPS.session; if(document.visibilityState==='hidden'){ GPS.hiddenAt=Date.now(); return; }
+  if(!s) return; requestWake(); const gap=GPS.hiddenAt?Date.now()-GPS.hiddenAt:0; GPS.hiddenAt=null;
+  if(!NATIVE&&s.mode==='continuo'&&!s.paused&&gap>15000) toast(`O navegador pausou o GPS por ${Math.round(gap/1000)} s (tela apagada ou outro app aberto): esse trecho ficou reto. Mantenha a tela ligada, ou use o app Android (APK), que grava com a tela apagada.`,9000); });
 
 /* Painel */
 function gpsOpen(){ if(!gpsSecureOK()) return; $('#gpsPanel').hidden=false; $('#hint').hidden=true; $('#cadbar').hidden=true; gpsWatchStart(); gpsRender(); }
 function gpsClose(){ if(GPS.session){ toast('O caminhamento continua salvo. Reabra o painel para continuar.',4000); } $('#gpsPanel').hidden=true; $('#hint').hidden=false; if(!GPS.session) gpsWatchStop(); }
 function seg(id,opts,val){ return `<div class="seg" id="${id}">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`; }
-function gpsRender(){ const el=$('#gpsPanel'); if(!el||el.hidden) return; const s=GPS.session, L=GPS.last; const cfg=s||Object.assign({},GPS_DEF,gpsReadSettings());
+function gpsRender(){ const el=$('#gpsPanel'); if(!el||el.hidden) return; const s=GPS.session, L=GPS.last; const cfg=s||Object.assign({},GPS_DEF,gpsPrefs(),gpsReadSettings());
   const q=!L?'wait':L.acc<=5?'good':L.acc<=cfg.maxAcc?'ok':'bad'; const qtxt={wait:GPS.watch===null?'GPS desligado':'Aguardando sinal…',good:`±${nf(L?.acc||0,1)} m · bom`,ok:`±${nf(L?.acc||0,1)} m · aceitável`,bad:`±${nf(L?.acc||0,1)} m · fraco`}[q];
   const st=gpsStats(); const C=GPS.collecting;
   let h=`<div class="gp-head"><span class="gp-sig ${q}"><i></i>${qtxt}</span><span class="grow"></span><label class="chk"><input type="checkbox" id="gpFollow" ${GPS.follow?'checked':''}> Seguir</label><button class="tb" data-gp="close" aria-label="Fechar painel">✕</button></div>`;
   if(!s){ h+=`<div class="gp-row"><span class="lab">Coleta</span>${seg('gpMode',[['vertice','Por vértice'],['continuo','Contínua']],cfg.mode)}</div>
      <div class="gp-row"><span class="lab">Resultado</span>${seg('gpGeom',[['poligono','Polígono (área)'],['linha','Linha (distância)']],cfg.geom)}</div>
      <details class="gp-adv"><summary>Ajustes de precisão</summary><div class="form" style="margin-top:8px"><label for="gpMaxAcc">Precisão máxima aceita (m)</label><input type="number" id="gpMaxAcc" value="${cfg.maxAcc}" min="1"><label for="gpMinDist">Distância mínima entre pontos (m)</label><input type="number" id="gpMinDist" value="${cfg.minDist}" min="0.5" step="0.5"><label for="gpNAvg">Leituras por vértice</label><input type="number" id="gpNAvg" value="${cfg.nAvg}" min="1" max="60"></div></details>
-     <p class="note">${cfg.mode==='vertice'?'Pare em cada canto e colete o vértice. O app faz a média das leituras: é o modo mais preciso para áreas.':'Os pontos são gravados enquanto você caminha, descartando leituras imprecisas. Bom para trilhas, estradas e perímetros irregulares.'} Mantenha a tela ligada durante a coleta.</p>
+     <p class="note">${cfg.mode==='vertice'?'Pare em cada canto e colete o vértice. O app faz a média das leituras: é o modo mais preciso para áreas.':'Os pontos são gravados enquanto você caminha, descartando leituras imprecisas. Bom para trilhas, estradas e perímetros irregulares.'} ${NATIVE?'A tela pode ficar apagada durante a coleta para economizar bateria.':'No navegador, mantenha a tela ligada durante a coleta (com a tela apagada o GPS é pausado). Para gravar com a tela apagada, use o app Android (APK).'}</p>
      <button class="gp-big primary" data-gp="start" ${GPS.watch===null?'disabled':''}>Iniciar caminhamento</button>`; }
-  else { h+=`<div class="gp-stats"><div><span>Pontos</span><b>${st.n}</b></div><div><span>${s.geom==='poligono'?'Perímetro':'Distância'}</span><b>${nf(s.geom==='poligono'?st.per:st.d,1)} m</b></div>${s.geom==='poligono'?`<div><span>Área</span><b>${nf(st.area/1e4,4)} ha</b></div>`:''}<div><span>Precisão</span><b>±${nf(st.acc,1)} m</b></div></div>`;
+  else { h+=`<div class="gp-stats"><div><span>Pontos</span><b>${st.n}</b></div><div><span>${s.geom==='poligono'?'Perímetro':'Distância'}</span><b>${nf(s.geom==='poligono'?st.per:st.d,1)} m</b></div>${s.geom==='poligono'?`<div><span>Área</span><b>${nf(st.area/1e4,4)} ha</b></div>`:''}<div><span>Precisão</span><b>±${nf(st.acc,1)} m</b></div></div>${s.mode==='continuo'&&s.rej?`<p class="note" style="margin:4px 0">${s.rej} leitura(s) imprecisa(s) descartada(s) (acima de ${nf(s.maxAcc,0)} m).</p>`:''}`;
     if(s.mode==='vertice'){ h+=C?`<button class="gp-big primary" data-gp="usenow">Coletando ${C.readings.length}/${C.need}… toque para concluir agora</button>`:`<button class="gp-big primary" data-gp="vertex" ${L?'':'disabled'}>Coletar vértice ${st.n+1}</button>`; }
     else h+=`<button class="gp-big ${s.paused?'primary':''}" data-gp="pause">${s.paused?'Retomar gravação':'Pausar gravação'}</button>`;
     h+=`<div class="gp-acts"><button class="tb" data-gp="undo" ${st.n?'':'disabled'}>Desfazer ponto</button><button class="tb primary" data-gp="finish">${s.geom==='poligono'?'Fechar polígono':'Salvar percurso'}</button><button class="tb danger" data-gp="cancel">Descartar</button></div>`; }

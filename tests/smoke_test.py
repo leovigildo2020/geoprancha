@@ -93,6 +93,19 @@ async def main():
         for k in ('pdf', 'geopdf'):
             f = await dl(f"exportLayout('{k}')"); data = f.read_bytes()
             check(data.startswith(b'%PDF') and (k == 'pdf' or b'/GPTS' in data), f'prancha {k}')
+
+        # arrastar dentro do quadro do mapa desloca o conteúdo, não o quadro; pinça troca a escala
+        g0 = await pg.evaluate("(()=>{const e=elById('mapa');return {x:e.x,y:e.y,c:layCenter().slice(),s:LY().scale};})()")
+        bx = await pg.evaluate('''(()=>{const e=elById('mapa'),r=$('#layCanvas').getBoundingClientRect(),f=LS.k/LS.dpr;
+            return [r.left+(e.x+e.w/2)*f, r.top+(e.y+e.h/2)*f, f];})()''')
+        await pg.mouse.move(bx[0], bx[1]); await pg.mouse.down(); await pg.mouse.move(bx[0] + 60, bx[1] + 40, steps=5); await pg.mouse.up()
+        g1 = await pg.evaluate("(()=>{const e=elById('mapa');return {x:e.x,y:e.y,c:layCenter().slice()};})()")
+        check(g1['x'] == g0['x'] and g1['y'] == g0['y'] and g1['c'] != g0['c'], 'prancha: arrastar move o conteúdo do mapa, não o quadro')
+        sc = await pg.evaluate('''(()=>{const cv=$('#layCanvas'),r=cv.getBoundingClientRect(),e=elById('mapa'),f=LS.k/LS.dpr,cx=r.left+(e.x+e.w/2)*f,cy=r.top+(e.y+e.h/2)*f;
+            const ev=(t,id,x)=>cv.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',clientX:x,clientY:cy,bubbles:true}));
+            ev('pointerdown',11,cx-20); ev('pointerdown',12,cx+20); ev('pointermove',11,cx-60); ev('pointermove',12,cx+60); ev('pointerup',11,cx-60); ev('pointerup',12,cx+60);
+            return LY().scale;})()''')
+        check(sc < g0['s'], f"prancha: pinça aproxima (1:{g0['s']} → 1:{sc})")
         await pg.evaluate('closeLayout()')
 
         # GPS simulado: coleta por vértice
@@ -120,6 +133,12 @@ async def main():
         st = await pg.evaluate('gpsStats()')
         check(st['n'] == 11 and 55 < st['d'] < 65, f"GPS contínuo: {st['n']} pontos (1 imprecisa descartada), {st['d']:.1f} m")
         await pg.evaluate('GPS.session=null; gpsSave(); trackSource.clear(); gpsClose()')
+        # GPS contínuo sem leituras boas por mais de 20 s: aceita leitura um pouco pior, sem deixar buraco na trilha
+        r = await pg.evaluate('''(()=>{ GPS.session=Object.assign({},GPS_DEF,{id:'t',mode:'continuo',geom:'linha',started:0,pts:[],paused:false,rej:0});
+            const at=(t,acc,dx)=>gpsOnPos({coords:{longitude:-48.302+dx,latitude:-13.497,accuracy:acc},timestamp:t});
+            at(1000,18,0); at(25000,18,0.0001); at(26000,18,0.0002); at(27000,6,0.0003);
+            const o={n:GPS.session.pts.length,rej:GPS.session.rej}; GPS.session=null; gpsSave(); trackSource.clear(); return o; })()''')
+        check(r['n'] == 2 and r['rej'] == 2, f"GPS contínuo: tolera sinal fraco após 20 s ({r['n']} pontos, {r['rej']} descartadas)")
 
         # projetos salvos no aparelho (IndexedDB) e imagem raster persistida
         await pg.evaluate("""async()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); x.fillStyle='#c00'; x.fillRect(0,0,64,64);

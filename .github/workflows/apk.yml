@@ -1,0 +1,78 @@
+# Gera o APK Android do GeoPrancha e publica como release do GitHub.
+# Link fixo para baixar sempre a versão mais nova:
+#   https://github.com/leovigildo2020/geoprancha/releases/latest/download/GeoPrancha.apk
+# Requer dois segredos do repositório (Settings › Secrets and variables › Actions):
+#   APK_KEYSTORE_BASE64   chave de assinatura (.jks) em base64
+#   APK_KEYSTORE_PASSWORD senha da chave
+# A mesma chave precisa assinar todos os APKs, senão o Android não instala a atualização por cima.
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'css/**', 'js/**', 'vendor/**', 'icons/**', 'apk/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APK_VERSION_CODE: ${{ github.run_number }}
+      APK_VERSION_NAME: 1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Confere os segredos de assinatura
+        env:
+          K: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          P: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$K" ] || [ -z "$P" ]; then
+            echo "::error::Faltam os segredos APK_KEYSTORE_BASE64 e APK_KEYSTORE_PASSWORD (veja apk/README.md)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apk/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Copia o app web e sincroniza o projeto Android
+        working-directory: apk
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync android
+
+      - name: Compila o APK assinado
+        working-directory: apk/android
+        env:
+          APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+        run: |
+          echo "${{ secrets.APK_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/geoprancha.jks"
+          export APK_KEYSTORE="$RUNNER_TEMP/geoprancha.jks"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GeoPrancha.apk"
+
+      - name: Publica a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "apk-v${{ github.run_number }}" GeoPrancha.apk \
+            --title "GeoPrancha Android ${APK_VERSION_NAME}" \
+            --notes "Baixe GeoPrancha.apk e instale por cima da versão anterior. Os projetos salvos no aparelho são mantidos." \
+            --latest
