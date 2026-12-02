@@ -49,6 +49,9 @@ const canvasBlob=(c,type='image/png',q)=>new Promise((res,rej)=>{ try{ c.toBlob(
 
 /* Ícones */
 const ICONS={
+  ok:'<path d="M4.5 12.5l4.5 4.5 10.5-10.5"/>',
+  fechar:'<path d="M6 6l12 12M18 6L6 18"/>',
+  apagarvtx:'<path d="M9 5.5h11.5v13H9L3.5 12z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>',
  select:'<path d="M5 3.5l12.5 7.2-5.3 1.6-2.4 5.2z"/><path d="M12.6 13.2l4.4 5"/>',
  ponto:'<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.5"/>',
  linha:'<path d="M3.5 18.5L9.5 7.5 15 14l5.5-8.5"/><circle cx="3.5" cy="18.5" r="1.5" fill="currentColor"/><circle cx="9.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="15" cy="14" r="1.5" fill="currentColor"/><circle cx="20.5" cy="5.5" r="1.5" fill="currentColor"/>',
@@ -288,10 +291,10 @@ function allExtent(onlyVisible=true){ let ex=ol.extent.createEmpty(); S.layers.f
 /* ===================== Interações ===================== */
 const I={select:null,modify:null,translate:null,draw:null,snaps:[],sketch:null,noCad:false,coordKey:null,mKey:null};
 I.select=new ol.interaction.Select({style:selectStyle,hitTolerance:7,layers:l=>S.layers.some(L=>isVec(L)&&L.olLayer===l)});
-I.select.on('select',()=>{ renderFeaturePanel(); highlightAttrRow(); });
+I.select.on('select',()=>{ renderFeaturePanel(); highlightAttrRow(); renderEditBar(); });
 const selFeature=()=>{ const a=I.select.getFeatures().getArray(); return a.length?a[a.length-1]:null; };
-function clearSelection(){ I.select.getFeatures().clear(); renderFeaturePanel(); }
-function selectFeature(f,zoom){ I.select.getFeatures().clear(); if(f) I.select.getFeatures().push(f); renderFeaturePanel(); highlightAttrRow(); if(f&&zoom) zoomToExtent(f.getGeometry().getExtent()); }
+function clearSelection(){ I.select.getFeatures().clear(); renderFeaturePanel(); renderEditBar(); }
+function selectFeature(f,zoom){ I.select.getFeatures().clear(); if(f) I.select.getFeatures().push(f); renderFeaturePanel(); highlightAttrRow(); renderEditBar(); if(f&&zoom) zoomToExtent(f.getGeometry().getExtent()); }
 const HINTS={
   select:'<b>Selecionar:</b> clique numa feição para ver medidas, vértices e memorial. <b>Delete</b> exclui · <b>Ctrl+Z</b> desfaz.',
   vertices:'<b>Editar vértices:</b> selecione a feição e arraste os vértices. Arraste o meio de um lado para criar vértice · <b>Alt+clique</b> remove vértice.',
@@ -308,20 +311,58 @@ const HINTS={
   info:'<b>Informações:</b> toque numa feição para ver os atributos. Se houver feições sobrepostas, use as setas ‹ › do popup.',
   coord:'<b>Coordenada:</b> clique em qualquer ponto para ver E/N e latitude/longitude.'
 };
+/* Tela de toque (celular/tablet): dicas sem atalhos de teclado; os comandos ficam na barra de edição (#editbar) */
+const TOUCH=matchMedia('(pointer: coarse)').matches||!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+if(TOUCH) document.documentElement.classList.add('touch');
+const HINTS_TOUCH={
+  select:'<b>Selecionar:</b> toque numa feição para ver medidas, vértices e memorial. Os botões abaixo editam, movem ou excluem.',
+  vertices:'<b>Editar vértices:</b> arraste um vértice para movê-lo; arraste o meio de um lado para criar outro. Para apagar, ative <b>Remover vértice</b> e toque no vértice.',
+  mover:'<b>Mover:</b> toque na feição e arraste-a para a nova posição.',
+  ponto:'<b>Ponto:</b> toque no mapa, ou use <b>Medidas</b> para digitar E/N.',
+  linha:'<b>Linha:</b> toque para inserir vértices e depois em <b>Concluir</b>. Em <b>Medidas</b> você digita distância e azimute ou E/N.',
+  poligono:'<b>Polígono:</b> toque nos vértices e depois em <b>Concluir</b>. Em <b>Medidas</b> você digita distância e azimute ou E/N.',
+  mdist:'<b>Medir distância:</b> toque nos pontos e depois em <b>Concluir</b>.',
+  marea:'<b>Medir área:</b> toque nos vértices e depois em <b>Concluir</b>.'
+};
+const hintFor=t=>TOUCH?(HINTS_TOUCH[t]||(HINTS[t]||'').replace(/clique/g,'toque')):HINTS[t]||'';
+S.delVtx=false; S.cadOpen=false; let hintT;
+function showHint(t){ const h=$('#hint'); h.innerHTML=hintFor(t); h.classList.remove('faded'); clearTimeout(hintT); if(TOUCH) hintT=setTimeout(()=>h.classList.add('faded'),7000); }
+const DRAW_TOOLS=['ponto','linha','poligono','retangulo','circulo','texto','cota','mdist','marea'];
+function sketchCount(){ if(!I.sketch) return 0; const g=I.sketch.getGeometry(), t=g.getType(); if(t==='Polygon') return g.getCoordinates()[0].length-2; if(t==='LineString') return g.getCoordinates().length-1; return 0; }
+function renderEditBar(){ const el=$('#editbar'); if(!el) return; if(!TOUCH||!$('#gpsPanel').hidden){ el.hidden=true; return; }
+  const t=S.tool, B=(a,icn,l,o={})=>`<button class="eb ${o.cls||''}" data-eb="${a}" ${o.dis?'disabled':''} ${o.pr!==undefined?`aria-pressed="${o.pr}"`:''}>${ic(icn,'i sm')}<span>${l}</span></button>`;
+  let h=''; const sk=!!I.sketch, f=selFeature();
+  if(DRAW_TOOLS.includes(t)&&sk){ const n=sketchCount(), need=I.sketch.getGeometry().getType()==='Polygon'?3:2;
+    h+=B('backvtx','apagarvtx','Apagar último')+B('abort','fechar','Cancelar')+B('finish','ok','Concluir',{cls:'primary',dis:n<need}); }
+  else { h+=B('undo','desfazer','Desfazer',{dis:H.idx<=0})+B('redo','refazer','Refazer',{dis:H.idx>=H.stack.length-1});
+    if(t==='select'&&f) h+=B('vertices','vertices','Vértices')+B('mover','mover','Mover')+B('del','excluir','Excluir',{cls:'danger'});
+    if(t==='vertices') h+=B('delvtx','apagarvtx','Remover vértice',{pr:S.delVtx})+B('done','ok','Pronto',{cls:'primary'});
+    if(t==='mover') h+=B('done','ok','Pronto',{cls:'primary'});
+    if((t==='mdist'||t==='marea')&&measureSource.getFeatures().length) h+=B('clearm','limpar','Limpar medidas'); }
+  if(['ponto','linha','poligono','cota'].includes(t)) h+=B('cad','azimute','Medidas',{pr:S.cadOpen});
+  if(DRAW_TOOLS.includes(t)&&!sk) h+=B('done','fechar','Sair',{});
+  el.innerHTML=h; el.hidden=false; }
+function syncCadbar(){ const on=['ponto','linha','poligono','cota'].includes(S.tool); $('#cadbar').hidden=!(on&&(!TOUCH||S.cadOpen)); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-eb]'); if(!b) return; const a=b.dataset.eb;
+  if(a==='undo') undo(); if(a==='redo') redo(); if(a==='backvtx'&&I.draw) I.draw.removeLastPoint(); if(a==='abort'&&I.draw) I.draw.abortDrawing(); if(a==='finish'&&I.draw&&I.sketch) I.draw.finishDrawing();
+  if(a==='vertices'||a==='mover') setTool(a); if(a==='del') deleteSelected(); if(a==='done') setTool('select'); if(a==='clearm') clearMeasures();
+  if(a==='delvtx'){ S.delVtx=!S.delVtx; toast(S.delVtx?'Toque no vértice que deseja remover.':'Remoção de vértice desligada.',2200); }
+  if(a==='cad'){ S.cadOpen=!S.cadOpen; syncCadbar(); }
+  setTimeout(renderEditBar,0); });
 function setTool(t){
   [I.draw,I.modify,I.translate].forEach(x=>x&&map.removeInteraction(x)); I.draw=I.modify=I.translate=null; I.sketch=null;
   map.removeInteraction(I.select); if(I.coordKey){ ol.Observable.unByKey(I.coordKey); I.coordKey=null; }
   if(typeof closeIdentify==='function') closeIdentify();
   S.tool=t; $$('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t?'true':'false'));
-  $('#hint').innerHTML=HINTS[t]||''; $('#cadbar').hidden=!['ponto','linha','poligono','cota'].includes(t); $('#map').classList.toggle('crosshair',!['select','vertices','mover'].includes(t));
+  showHint(t); S.delVtx=false; syncCadbar(); $('#map').classList.toggle('crosshair',!['select','vertices','mover'].includes(t));
   if(['select','vertices','mover'].includes(t)){ map.addInteraction(I.select);
-    if(t==='vertices'){ I.modify=new ol.interaction.Modify({features:I.select.getFeatures(),pixelTolerance:12}); I.modify.on('modifyend',()=>{commit();renderFeaturePanel();}); map.addInteraction(I.modify); }
+    if(t==='vertices'){ I.modify=new ol.interaction.Modify({features:I.select.getFeatures(),pixelTolerance:TOUCH?20:12,deleteCondition:e=>ol.events.condition.singleClick(e)&&(S.delVtx||ol.events.condition.altKeyOnly(e))}); I.modify.on('modifyend',()=>{commit();renderFeaturePanel();}); map.addInteraction(I.modify); }
     if(t==='mover'){ I.translate=new ol.interaction.Translate({features:I.select.getFeatures()}); I.translate.on('translateend',()=>{commit();renderFeaturePanel();}); map.addInteraction(I.translate); } }
   else if(['ponto','linha','poligono','retangulo','circulo','texto','cota'].includes(t)) startDraw(t);
   else if(t==='mdist'||t==='marea') startMeasure(t==='mdist'?'LineString':'Polygon');
   else if(t==='coord') I.coordKey=map.on('singleclick',e=>showCoordPopup(e.coordinate));
   else if(t==='info') I.coordKey=map.on('singleclick',e=>identifyAt(e));
-  refreshSnaps(); }
+  refreshSnaps(); renderEditBar(); }
 function cadGeom(type){ return function(coords,geom){ const pts=type==='Polygon'?coords[0]:coords;
     if(pts.length&&!I.noCad){ const last=pts[pts.length-1];
       if(S.gridSnap&&S.gridStep>0){ last[0]=Math.round(last[0]/S.gridStep)*S.gridStep; last[1]=Math.round(last[1]/S.gridStep)*S.gridStep; }
@@ -338,21 +379,23 @@ function startDraw(kind){ const L=ensureDrawLayer(); let type, o={};
   else if(kind==='retangulo'){ type='Circle'; o.geometryFunction=ol.interaction.Draw.createBox(); }
   else if(kind==='circulo'){ type='Circle'; o.geometryFunction=ol.interaction.Draw.createRegularPolygon(72); }
   I.draw=new ol.interaction.Draw(Object.assign({source:L.source,type},o));
-  I.draw.on('drawstart',e=>{ I.sketch=e.feature; });
-  I.draw.on('drawabort',()=>{ I.sketch=null; });
-  I.draw.on('drawend',e=>{ I.sketch=null; const f=e.feature; ensureFid(f);
+  I.draw.on('drawstart',e=>{ I.sketch=e.feature; e.feature.getGeometry().on('change',sketchChanged); renderEditBar(); });
+  I.draw.on('drawabort',()=>{ I.sketch=null; renderEditBar(); });
+  I.draw.on('drawend',e=>{ I.sketch=null; setTimeout(renderEditBar,0); const f=e.feature; ensureFid(f);
     if(kind==='texto'){ f.set('_kind','texto'); setTimeout(()=>askText(L,f),0); return; }
     if(kind==='cota') f.set('_kind','cota');
     const n=L.source.getFeatures().filter(x=>!x.get('_kind')).length+1; if(kind!=='cota') f.set('nome',`${KIND_LABEL[kind]} ${n}`);
     setTimeout(()=>{ commit(); if(kind!=='cota'&&kind!=='ponto') selectFeatureSilently(f); },0); });
   map.addInteraction(I.draw); }
-function selectFeatureSilently(f){ I.select.getFeatures().clear(); I.select.getFeatures().push(f); renderFeaturePanel(); }
+let skN=-1; function sketchChanged(){ const n=sketchCount(); if(n!==skN){ skN=n; renderEditBar(); } }
+function selectFeatureSilently(f){ I.select.getFeatures().clear(); I.select.getFeatures().push(f); renderFeaturePanel(); renderEditBar(); }
 function lastFixed(){ if(!I.sketch) return null; const g=I.sketch.getGeometry(); if(g.getType()==='Polygon'){ const r=g.getCoordinates()[0]; return r.length>=3?r[r.length-3]:null; } if(g.getType()==='Point') return null; const c=g.getCoordinates(); return c.length>=2?c[c.length-2]:null; }
 function cadAppend(pt){ if(!I.draw) return; if(S.tool==='ponto'||S.tool==='texto'){ I.noCad=true; I.draw.appendCoordinates([pt]); I.noCad=false; return; } I.noCad=true; try{ I.draw.appendCoordinates([pt]); } finally{ I.noCad=false; } map.getView().animate({center:pt,duration:250}); }
 function startMeasure(type){ I.draw=new ol.interaction.Draw({source:measureSource,type,style:new ol.style.Style({stroke:new ol.style.Stroke({color:'#00b4d8',width:2,lineDash:[6,5]}),fill:new ol.style.Fill({color:'rgba(0,180,216,.12)'}),image:new ol.style.Circle({radius:4,fill:new ol.style.Fill({color:'#00b4d8'})})})});
-  let tip; I.draw.on('drawstart',e=>{ const el=document.createElement('div'); el.className='tip'; tip=new ol.Overlay({element:el,offset:[12,-12],positioning:'bottom-left'}); map.addOverlay(tip); measureSource._tips=(measureSource._tips||[]).concat(tip);
+  I.draw.on('drawstart',e=>{ I.sketch=e.feature; e.feature.getGeometry().on('change',sketchChanged); renderEditBar(); }); I.draw.on('drawabort',()=>{ I.sketch=null; renderEditBar(); });
+  let tip; I.draw.on('drawstart',e=>{ const el=document.createElement('div'); el.className='tip'; tip=new ol.Overlay({element:el,offset:TOUCH?[0,-16]:[12,-12],positioning:TOUCH?'bottom-center':'bottom-left'}); map.addOverlay(tip); measureSource._tips=(measureSource._tips||[]).concat(tip);
     const g=e.feature.getGeometry(); I.mKey=g.on('change',()=>{ el.innerHTML=measureText(g); let p; try{ p=type==='Polygon'?g.getInteriorPoint().getCoordinates().slice(0,2):g.getLastCoordinate(); }catch(_){ p=g.getLastCoordinate?g.getLastCoordinate():null; } if(p&&isFinite(p[0])) tip.setPosition(p); }); });
-  I.draw.on('drawend',()=>{ ol.Observable.unByKey(I.mKey); if(tip){ tip.getElement().classList.add('static'); tip.setOffset([0,-8]); tip.setPositioning('bottom-center'); } });
+  I.draw.on('drawend',()=>{ I.sketch=null; setTimeout(renderEditBar,0); ol.Observable.unByKey(I.mKey); if(tip){ tip.getElement().classList.add('static'); tip.setOffset([0,-8]); tip.setPositioning('bottom-center'); } });
   map.addInteraction(I.draw); }
 function measureText(g){ if(g.getType()==='Polygon'){ const A=gArea(g); return `Área ${nf(A/1e4,4)} ha · ${nf(A)} m²<br>Perímetro ${nf(gLength(g))} m`; } return `Comprimento ${nf(gLength(g))} m`; }
 function clearMeasures(){ measureSource.clear(); (measureSource._tips||[]).forEach(o=>map.removeOverlay(o)); measureSource._tips=[]; if(popupOv) popupOv.setPosition(undefined); tempSource.clear(); }
@@ -377,7 +420,7 @@ function resetHistory(){ H.stack=[snapshot()]; H.idx=0; }
 function restore(s){ const arr=JSON.parse(s); I.select.getFeatures().clear(); arr.forEach(o=>{ const L=getLayer(o.id); if(!L) return; L.source.clear(); L.source.addFeatures(gjson.readFeatures(o.fc)); }); S.mapVersion++; afterChange(); }
 function undo(){ if(I.sketch&&I.draw){ I.draw.removeLastPoint(); return; } if(H.idx>0){ H.idx--; restore(H.stack[H.idx]); toast('Desfeito.',1200); } else toast('Nada para desfazer.',1400); }
 function redo(){ if(H.idx<H.stack.length-1){ H.idx++; restore(H.stack[H.idx]); toast('Refeito.',1200); } }
-function afterChange(){ renderLayers(); renderFeaturePanel(); if(!$('#attr').hidden) renderAttrTable(); scheduleSave(); }
+function afterChange(){ renderLayers(); renderFeaturePanel(); renderEditBar(); if(!$('#attr').hidden) renderAttrTable(); scheduleSave(); }
 let saveT=null;
 function scheduleSave(){ clearTimeout(saveT); if(typeof saveState==='function'&&S.projId) saveState('saving'); saveT=setTimeout(()=>{ if(typeof persistProject==='function'&&S.projId) persistProject(); else { try{ localStorage.setItem('geoprancha:auto',JSON.stringify(projectObj())); }catch(e){} } },1200); }
 function projectObj(){ const v=map.getView(); return {app:'GeoPrancha',version:2,id:S.projId,name:S.projName,crs:S.crs,view:{center:v.getCenter(),resolution:v.getResolution()},basemap:S.basemap,baseOpacity:S.baseOpacity,customXYZ:S.customXYZ,activeId:S.activeId,

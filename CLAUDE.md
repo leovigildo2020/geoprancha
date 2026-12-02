@@ -49,6 +49,7 @@ Os scripts são clássicos (não são módulos ES) e compartilham o escopo globa
   - Use sempre `dist()`, `azim()`, `gArea()` e `gLength()`.
 - **Propriedades internas de feição** começam com `_` (`_fid`, `_kind` = `texto`|`cota`, `_tam`, `_rot`, `_st` = estilo próprio da feição) e nunca são exportadas.
 - **Simbologia:** `L.style` guarda o símbolo da camada (`stroke`, `width`, `dash`, `fill`, `fillOp`, `fillPattern`, `pointShape`, `pointFill`, `pointStroke`, `pointSize`) e o modo `symMode` (`unico`|`categorizado`, com `catField` e `cats`). Use `effStyle(L,f)` para o estilo final e `drawSym()` para desenhar símbolos em canvas.
+- **Tela de toque (`TOUCH` em `core.js`):** dicas sem atalhos de teclado (`HINTS_TOUCH`) e barra de edição `#editbar` (`renderEditBar()`) com Desfazer/Refazer, Concluir/Cancelar/Apagar último, Vértices/Mover/Excluir e Remover vértice (`S.delVtx`). Ao criar um comando de teclado, ofereça também o botão equivalente na barra.
 - **Histórico:** `commit()` grava um snapshot depois de cada alteração. Chame-o após qualquer edição de feições.
 - **Estilo de camada (`L.style`):** controla também os rótulos automáticos. Depois de alterar, chame `styleChanged(L)`.
 - **Compositor:** unidades em milímetros. `drawLayout(ctx, k)` desenha com `k` = pixels por mm, e o mesmo código serve para a pré-visualização e a exportação.
