@@ -30,13 +30,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Confere os segredos de assinatura
+        id: chave
         env:
           K: ${{ secrets.APK_KEYSTORE_BASE64 }}
           P: ${{ secrets.APK_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$K" ] || [ -z "$P" ]; then
-            echo "::error::Faltam os segredos APK_KEYSTORE_BASE64 e APK_KEYSTORE_PASSWORD (veja apk/README.md)."
-            exit 1
+          if [ -n "$K" ] && [ -n "$P" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else
+            echo "::warning::Faltam os segredos APK_KEYSTORE_BASE64 e APK_KEYSTORE_PASSWORD: só testa a compilação, sem publicar."
           fi
 
       - uses: actions/setup-node@v4
@@ -58,6 +58,7 @@ jobs:
           npx cap sync android
 
       - name: Compila o APK assinado
+        if: steps.chave.outputs.ok
         working-directory: apk/android
         env:
           APK_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
@@ -68,7 +69,17 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GeoPrancha.apk"
 
+      - name: Testa a compilação (sem chave, não publica)
+        if: ${{ !steps.chave.outputs.ok }}
+        working-directory: apk/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          echo "::error::APK compilado, mas não publicado: cadastre os segredos APK_KEYSTORE_BASE64 e APK_KEYSTORE_PASSWORD (veja apk/README.md)."
+          exit 1
+
       - name: Publica a release
+        if: steps.chave.outputs.ok
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
