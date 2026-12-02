@@ -21,8 +21,17 @@ if(swAllowed()){ const hadController=!!navigator.serviceWorker.controller; let r
     }).catch(e=>console.warn('SW',e)); }); }
 function showUpdateBar(){ toast('Nova versão instalada. Termine o que está fazendo e toque aqui para atualizar.',60000); const t=$('#toast'); t.style.cursor='pointer'; t.onclick=()=>location.reload(); }
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; const b=$('[data-act="instalar"]'); b&&(b.disabled=false); });
-async function installApp(){ if(installEvt){ installEvt.prompt(); await installEvt.userChoice; installEvt=null; return; }
-  modal({title:'Instalar o GeoPrancha no aparelho',body:`<ol style="margin:0;padding-left:20px;line-height:1.6"><li><b>Android (Chrome):</b> menu ⋮ › <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li><b>iPhone (Safari):</b> botão Compartilhar › <b>Adicionar à Tela de Início</b>.</li><li><b>Computador (Chrome/Edge):</b> ícone de instalação na barra de endereço.</li></ol><p class="note">${swAllowed()?'Depois de instalado, o app abre sem internet.':'A instalação só funciona quando o app é aberto pelo endereço HTTPS publicado (GitHub Pages).'}</p>`,buttons:[{label:'Entendi',primary:true}]}); }
+/* App Android (APK): link fixo para o APK mais recente publicado pelo GitHub Actions (.github/workflows/apk.yml) */
+const APK_REPO='leovigildo2020/geoprancha';
+const APK_URL=`https://github.com/${APK_REPO}/releases/latest/download/GeoPrancha.apk`;
+async function apkUpdateCheck(){ if(!NATIVE) return; try{
+  const cur=await (await fetch('apk-version.json',{cache:'no-store'})).json(); const r=await fetch(`https://api.github.com/repos/${APK_REPO}/releases/latest`); if(!r.ok) return;
+  const novo=+((await r.json()).tag_name.match(/(\d+)$/)||[])[1]; if(!(novo>cur.codigo)) return;
+  toast('Há uma versão nova do app Android. Toque aqui para baixar o APK e instalar por cima (seus projetos são mantidos).',15000); const t=$('#toast'); t.style.cursor='pointer'; t.onclick=()=>{ location.href=APK_URL; }; }catch(e){} }
+if(NATIVE) window.addEventListener('load',()=>setTimeout(apkUpdateCheck,4000));
+async function installApp(){ if(NATIVE){ modal({title:'App Android',body:`<p style="margin-top:0">Você já está usando o app Android. Para atualizar, baixe o APK mais recente e instale por cima: os projetos são mantidos.</p>`,buttons:[{label:'Fechar'},{label:'Baixar APK mais recente',primary:true,action:()=>{ location.href=APK_URL; }}]}); return; }
+  if(installEvt){ installEvt.prompt(); await installEvt.userChoice; installEvt=null; return; }
+  modal({title:'Instalar o GeoPrancha no aparelho',body:`<ol style="margin:0;padding-left:20px;line-height:1.6"><li><b>Android, app completo (recomendado para campo):</b> <a href="${APK_URL}">baixe o APK</a> e instale. Ele grava o caminhamento GPS com a tela apagada. Para atualizar, baixe o APK de novo e instale por cima.</li><li><b>Android (Chrome):</b> menu ⋮ › <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li><b>iPhone (Safari):</b> botão Compartilhar › <b>Adicionar à Tela de Início</b>.</li><li><b>Computador (Chrome/Edge):</b> ícone de instalação na barra de endereço.</li></ol><p class="note">${swAllowed()?'Depois de instalado, o app abre sem internet.':'A instalação só funciona quando o app é aberto pelo endereço HTTPS publicado (GitHub Pages).'}</p>`,buttons:[{label:'Entendi',primary:true}]}); }
 
 /* Download de tiles */
 function tileUrlsFor(ext,zmin,zmax){ const src=baseLayer.getSource(); if(!src||!src.getTileUrlFunction) return [];

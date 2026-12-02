@@ -47,9 +47,10 @@ function poly(ctx,k,pts,fill,stroke,lw=0.25){ ctx.beginPath(); pts.forEach((p,i)
 function niceFloor(x){ const p=Math.pow(10,Math.floor(Math.log10(x))); const f=x/p; return (f>=5?5:f>=2.5?2.5:f>=2?2:1)*p; }
 
 const DRAW={
-  mapa(ctx,k,e,img){ ctx.save(); rectPath(ctx,k,e.x,e.y,e.w,e.h); ctx.clip();
-    if(img){ const o=LS.panOff||[0,0]; ctx.drawImage(img,(e.x+o[0])*k,(e.y+o[1])*k,e.w*k,e.h*k); } else { ctx.fillStyle='#eef1f0'; ctx.fillRect(e.x*k,e.y*k,e.w*k,e.h*k); txt(ctx,k,'Gerando mapa…',e.x+e.w/2,e.y+e.h/2,10,{align:'center',color:'#777'}); }
-    if(e.p.grid&&!LS.panOff) drawGrid(ctx,k,e); ctx.restore();
+  mapa(ctx,k,e,img,preview){ ctx.save(); rectPath(ctx,k,e.x,e.y,e.w,e.h); ctx.clip();
+    if(img){ const o=preview&&LS.panOff||[0,0], z=preview&&LS.zoomF||1; /* z: pinça em andamento (pré-visualização) */
+      const w=e.w*z, h=e.h*z; ctx.drawImage(img,(e.x+o[0]+(e.w-w)/2)*k,(e.y+o[1]+(e.h-h)/2)*k,w*k,h*k); } else { ctx.fillStyle='#eef1f0'; ctx.fillRect(e.x*k,e.y*k,e.w*k,e.h*k); txt(ctx,k,'Gerando mapa…',e.x+e.w/2,e.y+e.h/2,10,{align:'center',color:'#777'}); }
+    if(e.p.grid&&!(preview&&(LS.panOff||LS.zoomF))) drawGrid(ctx,k,e); ctx.restore();
     if(e.p.border){ ctx.strokeStyle='#111'; ctx.lineWidth=0.5*k; ctx.strokeRect(e.x*k,e.y*k,e.w*k,e.h*k); } },
   titulo(ctx,k,e){ frame(ctx,k,e); const p=e.p; const sz=+p.size||14; const lines=wrapLines(ctx,k,p.text,sz,700,e.w-6); const sub=p.sub?wrapLines(ctx,k,p.sub,sz*0.52,500,e.w-6):[];
     const lh=sz*0.3528*1.15, sh=sz*0.52*0.3528*1.3; const tot=lines.length*lh+(sub.length?1.5+sub.length*sh:0); let y=e.y+(e.h-tot)/2;
@@ -130,31 +131,49 @@ function drawLayout(ctx,k,mapImg,preview){ const [W,H]=pageDims(), Lo=LY(), m=Lo
   ctx.strokeStyle='#111'; ctx.lineWidth=0.6*k; ctx.strokeRect(m.l*k,m.t*k,(W-m.l-m.r)*k,(H-m.t-m.b)*k); ctx.restore(); }
 
 /* Pré-visualização interativa */
-const LS={k:1,dpr:1,sel:'mapa',drag:null,mapImg:null,mapKey:'',tok:0,panMode:false,panOff:null,timer:null};
+const LS={k:1,dpr:1,sel:'mapa',drag:null,mapImg:null,mapKey:'',tok:0,panMode:true,panOff:null,zoomF:null,ptrs:new Map(),timer:null};
 function sizeCanvas(){ const st=$('#layStage'), cv=$('#layCanvas'); const [W,H]=pageDims(); const pad=28; const aw=Math.max(100,st.clientWidth-pad*2), ah=Math.max(100,st.clientHeight-pad*2);
   const css=Math.min(aw/W,ah/H); LS.dpr=Math.min(2,window.devicePixelRatio||1); LS.k=css*LS.dpr; cv.width=Math.round(W*LS.k); cv.height=Math.round(H*LS.k); cv.style.width=W*css+'px'; cv.style.height=H*css+'px'; }
 function drawPreview(){ if($('#lay').hidden) return; const cv=$('#layCanvas'), ctx=cv.getContext('2d'); const k=LS.k; drawLayout(ctx,k,LS.mapImg,true);
-  const e=elById(LS.sel); if(e&&e.vis){ ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#e08a00'; ctx.lineWidth=1.5*LS.dpr; ctx.strokeRect(e.x*k,e.y*k,e.w*k,e.h*k); ctx.setLineDash([]); ctx.fillStyle='#e08a00'; const hs=7*LS.dpr; ctx.fillRect((e.x+e.w)*k-hs,(e.y+e.h)*k-hs,hs,hs); ctx.restore(); } }
+  const e=elById(LS.sel); if(e&&e.vis){ ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#e08a00'; ctx.lineWidth=1.5*LS.dpr; ctx.strokeRect(e.x*k,e.y*k,e.w*k,e.h*k); ctx.setLineDash([]); ctx.fillStyle='#e08a00'; const hs=HANDLE*LS.dpr; ctx.fillRect((e.x+e.w)*k-hs,(e.y+e.h)*k-hs,hs,hs);
+    if(e.id==='mapa'&&LS.panMode){ /* alça para mover o quadro (o arraste no interior move o conteúdo) */ const x=e.x*k, y=e.y*k; ctx.fillRect(x,y,hs*1.6,hs*1.6); ctx.strokeStyle='#fff'; ctx.lineWidth=1.4*LS.dpr; const c=hs*0.8, r=hs*0.5; ctx.beginPath(); ctx.moveTo(x+c-r,y+c); ctx.lineTo(x+c+r,y+c); ctx.moveTo(x+c,y+c-r); ctx.lineTo(x+c,y+c+r); ctx.stroke(); }
+    ctx.restore(); } }
+const HANDLE=12; /* lado das alças em px de tela: grande o bastante para o dedo */
 function mapKey(k){ const e=elById('mapa'); return [e.w.toFixed(1),e.h.toFixed(1),layCenter().map(v=>v.toFixed(2)).join(','),LY().scale,k.toFixed(3),S.mapVersion,S.basemap,S.baseOpacity,S.crs].join('|'); }
 function scheduleMap(){ clearTimeout(LS.timer); LS.timer=setTimeout(refreshMapPreview,220); }
 async function refreshMapPreview(){ if($('#lay').hidden) return; const e=elById('mapa'); if(!e.vis) return; const k=LS.k; const key=mapKey(k); if(key===LS.mapKey&&LS.mapImg) return; LS.mapKey=key; const tok=++LS.tok;
   const pr=k*25.4/96; const res=(LY().scale/1000)/gpu(S.crs,layCenter())*(25.4/96);
-  try{ const img=await renderOffscreen(Math.round(e.w*96/25.4),Math.round(e.h*96/25.4),layCenter(),res,pr,9000); if(tok!==LS.tok) return; LS.mapImg=img; LS.panOff=null; drawPreview(); }catch(err){ console.error(err); } }
+  try{ const img=await renderOffscreen(Math.round(e.w*96/25.4),Math.round(e.h*96/25.4),layCenter(),res,pr,9000); if(tok!==LS.tok) return; LS.mapImg=img; LS.panOff=null; LS.zoomF=null; drawPreview(); }catch(err){ console.error(err); } }
 function toMM(ev){ const r=$('#layCanvas').getBoundingClientRect(); return [(ev.clientX-r.left)*LS.dpr/LS.k,(ev.clientY-r.top)*LS.dpr/LS.k]; }
 function hitEl(p){ const els=LY().els.filter(e=>e.vis&&e.w); for(let i=els.length-1;i>=0;i--){ const e=els[i]; if(p[0]>=e.x&&p[0]<=e.x+e.w&&p[1]>=e.y&&p[1]<=e.y+e.h) return e; } return null; }
-function bindLayoutCanvas(){ const cv=$('#layCanvas');
-  cv.addEventListener('pointerdown',ev=>{ const p=toMM(ev); const sel=elById(LS.sel); const hs=7/(LS.k/LS.dpr);
+function scaleStep(sc,dir){ const i=SCALES.findIndex(s=>s>=sc); return SCALES[Math.max(0,Math.min(SCALES.length-1,(i<0?SCALES.length-1:i)+dir))]; }
+function bindLayoutCanvas(){ const cv=$('#layCanvas'); const P=LS.ptrs;
+  const pinchDist=()=>{ const [a,b]=[...P.values()]; return Math.hypot(a[0]-b[0],a[1]-b[1]); };
+  cv.addEventListener('pointerdown',ev=>{ const p=toMM(ev); P.set(ev.pointerId,p); try{ cv.setPointerCapture(ev.pointerId); }catch(e){}
+    const d0=LS.drag; if(P.size===2&&d0&&d0.e.id==='mapa'&&(d0.mode==='pan'||d0.mode==='move')){ /* dois dedos sobre o mapa: pinça muda a escala */
+      if(d0.mode==='move'){ d0.e.x=d0.g0.x; d0.e.y=d0.g0.y; } LS.panOff=null; LS.drag={mode:'pinch',e:d0.e,dist0:pinchDist(),scale0:LY().scale}; drawPreview(); return; }
+    if(P.size>1) return;
+    const sel=elById(LS.sel); const hs=HANDLE/(LS.k/LS.dpr)*(ev.pointerType==='touch'?1.5:1);
     if(sel&&sel.vis&&Math.abs(p[0]-(sel.x+sel.w))<hs&&Math.abs(p[1]-(sel.y+sel.h))<hs){ LS.drag={mode:'resize',e:sel,p0:p,g0:{...sel}}; }
+    else if(sel&&sel.vis&&sel.id==='mapa'&&LS.panMode&&p[0]>=sel.x-hs*0.3&&p[0]<=sel.x+hs*1.6&&p[1]>=sel.y-hs*0.3&&p[1]<=sel.y+hs*1.6){ LS.drag={mode:'move',e:sel,p0:p,g0:{...sel}}; }
     else { const e=hitEl(p); if(!e){ LS.sel=null; renderLaySide(); drawPreview(); return; }
-      if(e.id==='mapa'&&LS.panMode){ LS.drag={mode:'pan',e,p0:p,c0:layCenter().slice()}; } else { if(LS.sel!==e.id){ LS.sel=e.id; renderLaySide(); } LS.drag={mode:'move',e,p0:p,g0:{...e}}; } }
-    cv.setPointerCapture(ev.pointerId); drawPreview(); });
-  cv.addEventListener('pointermove',ev=>{ const d=LS.drag; if(!d) { const p=toMM(ev); const e=hitEl(p); cv.style.cursor=e?(e.id==='mapa'&&LS.panMode?'grab':'move'):'default'; return; } const p=toMM(ev), dx=p[0]-d.p0[0], dy=p[1]-d.p0[1]; const sn=v=>Math.round(v*2)/2;
+      if(LS.sel!==e.id){ LS.sel=e.id; renderLaySide(); }
+      if(e.id==='mapa'&&LS.panMode){ LS.drag={mode:'pan',e,p0:p,c0:layCenter().slice()}; } else LS.drag={mode:'move',e,p0:p,g0:{...e}}; }
+    drawPreview(); });
+  cv.addEventListener('pointermove',ev=>{ const d=LS.drag; if(!d){ const p=toMM(ev); const e=hitEl(p); cv.style.cursor=e?(e.id==='mapa'&&LS.panMode?'grab':'move'):'default'; return; }
+    if(!P.has(ev.pointerId)) return; const p=toMM(ev); P.set(ev.pointerId,p);
+    if(d.mode==='pinch'){ if(P.size===2){ LS.zoomF=pinchDist()/d.dist0; drawPreview(); } return; }
+    const dx=p[0]-d.p0[0], dy=p[1]-d.p0[1]; const sn=v=>Math.round(v*2)/2;
     if(d.mode==='move'){ d.e.x=sn(d.g0.x+dx); d.e.y=sn(d.g0.y+dy); } else if(d.mode==='resize'){ d.e.w=Math.max(8,sn(d.g0.w+dx)); d.e.h=Math.max(6,sn(d.g0.h+dy)); } else if(d.mode==='pan'){ LS.panOff=[dx,dy]; } drawPreview(); });
-  const end=ev=>{ const d=LS.drag; if(!d) return; LS.drag=null; const p=toMM(ev);
+  const end=ev=>{ const had=P.delete(ev.pointerId); const d=LS.drag; if(!d||!had) return;
+    if(d.mode==='pinch'){ if(P.size) return; LS.drag=null; const f=LS.zoomF||1; const want=d.scale0/f; /* escala "redonda" mais próxima da desejada */
+      const ns=Math.abs(f-1)<0.04?d.scale0:SCALES.reduce((a,b)=>Math.abs(Math.log(b/want))<Math.abs(Math.log(a/want))?b:a);
+      if(ns!==d.scale0){ LY().scale=ns; LS.zoomF=ns===d.scale0?null:d.scale0/ns; scheduleMap(); } else LS.zoomF=null; renderLaySide(true); drawPreview(); scheduleSave(); return; }
+    LS.drag=null; const p=toMM(ev);
     if(d.mode==='pan'){ const upm=(LY().scale/1000)/gpu(S.crs,d.c0); LY().center=[d.c0[0]-(p[0]-d.p0[0])*upm,d.c0[1]+(p[1]-d.p0[1])*upm]; scheduleMap(); }
     if(d.e.id==='mapa'&&d.mode==='resize') scheduleMap(); renderLaySide(true); scheduleSave(); };
   cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
-  cv.addEventListener('wheel',ev=>{ const p=toMM(ev); const e=hitEl(p); if(!e||e.id!=='mapa') return; ev.preventDefault(); const i=SCALES.findIndex(s=>s>=LY().scale); const ni=Math.max(0,Math.min(SCALES.length-1,(i<0?SCALES.length-1:i)+(ev.deltaY>0?1:-1))); LY().scale=SCALES[ni]; renderLaySide(true); drawPreview(); scheduleMap(); },{passive:false}); }
+  cv.addEventListener('wheel',ev=>{ const p=toMM(ev); const e=hitEl(p); if(!e||e.id!=='mapa') return; ev.preventDefault(); LY().scale=scaleStep(LY().scale,ev.deltaY>0?1:-1); renderLaySide(true); drawPreview(); scheduleMap(); },{passive:false}); }
 
 function fitLayoutToContent(){ const Lo=LY(); const r=refFeature(); let ex=allExtent(); if(!ex&&r) ex=r.f.getGeometry().getExtent(); if(!ex){ Lo.center=map.getView().getCenter(); Lo.scale=nearestScale(currentScale()); return; }
   const e=elById('mapa'); const c=ol.extent.getCenter(ex); const g=gpu(S.crs,c); const need=Math.max((ex[2]-ex[0])*g/(e.w*0.88),(ex[3]-ex[1])*g/(e.h*0.88))*1000; Lo.center=c; Lo.scale=SCALES.find(s=>s>=need)||Math.ceil(need/1000)*1000; }
@@ -172,8 +191,8 @@ function renderLaySide(keepFocus){ const box=$('#laySide'); if(keepFocus&&box.co
     <span></span><button class="tb" data-lact="arrange">Reorganizar elementos</button></div></section>
    <section class="sec"><h3>Mapa na prancha</h3><div class="form"><label for="lyScale">Escala 1:</label><input type="text" id="lyScale" list="scaleList" value="${nfi(Lo.scale)}">
     <span></span><div class="pair" style="flex-wrap:wrap"><button class="tb" data-lact="fit">Enquadrar feições</button><button class="tb" data-lact="view">Usar vista do mapa</button></div>
-    <span></span><button class="tb ${LS.panMode?'primary':''}" data-lact="pan" aria-pressed="${LS.panMode}">${LS.panMode?'✓ ':''}Arrastar mapa no quadro</button></div>
-    <p class="note">Role a roda do mouse sobre o mapa da prancha para trocar a escala.</p></section>
+    <label>Arrastar no mapa</label><div class="seg"><button data-lact="pan" data-v="1" aria-pressed="${LS.panMode}">Move o conteúdo</button><button data-lact="pan" data-v="0" aria-pressed="${!LS.panMode}">Move o quadro</button></div></div>
+    <p class="note">${LS.panMode?'Arraste dentro do quadro para deslocar o mapa; com dois dedos (pinça) ou a roda do mouse, troque a escala. Para mudar o quadro de lugar, use a alça ✥ no canto superior esquerdo; para o tamanho, a alça do canto inferior direito.':'Arraste o quadro para mudar sua posição na folha. A roda do mouse troca a escala.'}</p></section>
    <section class="sec"><h3>Elementos</h3><ul class="ellist">${Lo.els.map(x=>`<li data-el="${x.id}" class="${x.id===LS.sel?'on':''}"><input type="checkbox" data-vis="${x.id}" ${x.vis?'checked':''} aria-label="Mostrar ${EL_NAMES[x.type]}"> ${EL_NAMES[x.type]}</li>`).join('')}</ul></section>`;
   if(e){ const p=e.p; h+=`<section class="sec"><h3>${EL_NAMES[e.type]}</h3><div class="form">`;
     const I=(lab,key,val,type='text')=>`<label for="lp_${key}">${lab}</label><input type="${type}" id="lp_${key}" data-p="${key}" value="${esc(val??'')}">`;
@@ -205,7 +224,7 @@ function bindLayoutSide(){ const box=$('#laySide');
     const o=ev.target.closest('[data-orient]'); if(o){ LY().orient=o.dataset.orient; arrange(); sizeCanvas(); LS.mapKey=''; renderLaySide(); drawPreview(); scheduleMap(); return; }
     const a=ev.target.closest('[data-lact]'); if(!a) return; const act=a.dataset.lact;
     if(act==='arrange'){ arrange(); scheduleMap(); } if(act==='fit'){ fitLayoutToContent(); scheduleMap(); } if(act==='view'){ LY().center=map.getView().getCenter(); LY().scale=nearestScale(currentScale()); scheduleMap(); }
-    if(act==='pan'){ LS.panMode=!LS.panMode; } if(act==='notesauto'){ elById('notas').p.auto=true; } if(act==='nologo'){ elById('logo').p.src=null; }
+    if(act==='pan'){ LS.panMode=a.dataset.v==='1'; } if(act==='notesauto'){ elById('notas').p.auto=true; } if(act==='nologo'){ elById('logo').p.src=null; }
     renderLaySide(); drawPreview(); }); }
 
 /* Exportação da prancha */

@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.leovigildo2020.geoprancha",
+  "appName": "GeoPrancha",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "useLegacyBridge": true
+  }
+}
