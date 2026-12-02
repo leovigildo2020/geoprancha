@@ -36,7 +36,13 @@ function parseCoordVal(s){ s=String(s||'').trim(); if(/[°'"NSEWLO]/i.test(s)&&/
 function niceStep(x){ const p=Math.pow(10,Math.floor(Math.log10(x))); const f=x/p; return (f<1.5?1:f<2.25?2:f<3.5?2.5:f<7.5?5:10)*p; }
 function toast(msg,ms=3200){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,ms); }
 function busy(msg){ const b=$('#busy'); if(msg===false){b.hidden=true;return;} $('#busyMsg').textContent=msg||'Processando…'; b.hidden=false; }
-function download(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000); }
+/* No app Android (APK) o WebView não baixa arquivos: grava no cache do app e abre o menu Compartilhar (Drive, Arquivos, WhatsApp, e-mail…) */
+async function nativeSave(blob,name){ const P=Capacitor.Plugins; try{
+  const b64=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); });
+  const w=await P.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});
+  await P.Share.share({title:name,files:[w.uri],dialogTitle:'Salvar ou enviar '+name}); }
+  catch(e){ if(!/cancel/i.test(e&&e.message||'')) toast('Não foi possível salvar o arquivo: '+(e.message||e),6500); } }
+function download(blob,name){ if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins.Share) return nativeSave(blob,name); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000); }
 function safeName(s){ return (s||'arquivo').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\-]+/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'')||'arquivo'; }
 async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast('Copiado para a área de transferência.'); }catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');toast('Copiado.');}catch(_){toast('Não foi possível copiar automaticamente; selecione e copie manualmente.');} ta.remove(); } }
 const canvasBlob=(c,type='image/png',q)=>new Promise((res,rej)=>{ try{ c.toBlob(b=>b?res(b):rej(new Error('blob')),type,q);}catch(e){rej(e);} });

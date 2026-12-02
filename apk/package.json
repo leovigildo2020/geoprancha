@@ -1,7 +1,7 @@
 {
   "name": "geoprancha-android",
   "private": true,
-  "description": "Empacota o GeoPrancha (app web da raiz do repositório) como APK Android com Capacitor.",
+  "description": "Empacota o GeoPrancha (app web da raiz do reposit\u00f3rio) como APK Android com Capacitor.",
   "scripts": {
     "web": "node scripts/copy-web.mjs",
     "sync": "npm run web && cap sync android"
@@ -9,7 +9,10 @@
   "dependencies": {
     "@capacitor-community/background-geolocation": "1.3.2",
     "@capacitor/android": "7.6.11",
-    "@capacitor/core": "7.6.11"
+    "@capacitor/app": "7.1.2",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/share": "7.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.11"

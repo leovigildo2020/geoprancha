@@ -29,6 +29,16 @@ async function apkUpdateCheck(){ if(!NATIVE) return; try{
   const novo=+((await r.json()).tag_name.match(/(\d+)$/)||[])[1]; if(!(novo>cur.codigo)) return;
   toast('Há uma versão nova do app Android. Toque aqui para baixar o APK e instalar por cima (seus projetos são mantidos).',15000); const t=$('#toast'); t.style.cursor='pointer'; t.onclick=()=>{ location.href=APK_URL; }; }catch(e){} }
 if(NATIVE) window.addEventListener('load',()=>setTimeout(apkUpdateCheck,4000));
+/* Botão Voltar do Android: fecha o que estiver aberto; na tela principal só minimiza (o caminhamento GPS continua). */
+if(NATIVE&&Capacitor.Plugins.App) Capacitor.Plugins.App.addListener('backButton',()=>{
+  if(document.querySelector('.modal-bg')) return document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  if(!$('#lay').hidden) return closeLayout();
+  const sp=document.querySelector('#left.open,#right.open'); if(sp) return sp.classList.remove('open');
+  if(!$('#gpsPanel').hidden&&!GPS.session) return gpsClose();
+  Capacitor.Plugins.App.minimizeApp(); });
+/* No APK, o seletor de arquivos do Android esconde extensões que ele não conhece (.shp, .dbf, .prj, .gpx, .geojson…):
+   tira o filtro antes de abrir, e o próprio app valida o arquivo escolhido. */
+if(NATIVE) document.addEventListener('click',e=>{ const i=e.target; if(i instanceof HTMLInputElement&&i.type==='file'&&!/^image\//.test(i.accept||'')) i.removeAttribute('accept'); },true);
 async function installApp(){ if(NATIVE){ modal({title:'App Android',body:`<p style="margin-top:0">Você já está usando o app Android. Para atualizar, baixe o APK mais recente e instale por cima: os projetos são mantidos.</p>`,buttons:[{label:'Fechar'},{label:'Baixar APK mais recente',primary:true,action:()=>{ location.href=APK_URL; }}]}); return; }
   if(installEvt){ installEvt.prompt(); await installEvt.userChoice; installEvt=null; return; }
   modal({title:'Instalar o GeoPrancha no aparelho',body:`<ol style="margin:0;padding-left:20px;line-height:1.6"><li><b>Android, app completo (recomendado para campo):</b> <a href="${APK_URL}">baixe o APK</a> e instale. Ele grava o caminhamento GPS com a tela apagada. Para atualizar, baixe o APK de novo e instale por cima.</li><li><b>Android (Chrome):</b> menu ⋮ › <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li><b>iPhone (Safari):</b> botão Compartilhar › <b>Adicionar à Tela de Início</b>.</li><li><b>Computador (Chrome/Edge):</b> ícone de instalação na barra de endereço.</li></ol><p class="note">${swAllowed()?'Depois de instalado, o app abre sem internet.':'A instalação só funciona quando o app é aberto pelo endereço HTTPS publicado (GitHub Pages).'}</p>`,buttons:[{label:'Entendi',primary:true}]}); }

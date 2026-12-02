@@ -25,7 +25,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 svg.i.sm{width:16px;height:16px}
 
 /* Top bar */
-.top{display:flex;align-items:center;gap:14px;padding:6px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:14px;padding:calc(6px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;font:700 17px/1 var(--cond);letter-spacing:.02em;white-space:nowrap}
 .brand b{color:var(--accent)}
 .projname{border:1px solid transparent;background:none;padding:3px 6px;border-radius:4px;color:var(--dim);min-width:0;width:170px;font-size:13px}
@@ -192,12 +192,33 @@ svg.i.sm{width:16px;height:16px}
   #left:not(.open),#right:not(.open){display:none}
   .mob{display:inline-flex}
   .projname{display:none}
+  .tabs .tl{display:none}
   .btn-print span,.brand span{display:none}
   .top{gap:8px}
   .hint{font-size:12px}
   .lay-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,45%) minmax(0,1fr)}
   .lay-side{order:2;border-right:0;border-top:1px solid var(--line)}
   .status .coord{min-width:250px}
+}
+
+/* Celular em pé: abas numa linha própria, todas visíveis e clicáveis */
+@media (max-width:600px){
+  .top{flex-wrap:wrap;row-gap:0;column-gap:6px}
+  .top .grow{order:1}
+  .top .iconbtn,.top .btn-print,.top .savestate{order:2}
+  .tabs{order:3;flex:1 0 100%;display:flex;justify-content:space-between;gap:0;margin:2px calc(-1 * max(12px,env(safe-area-inset-left))) 0;overflow:visible}
+  .tabs button{flex:1 1 auto;padding:10px 3px;font-size:12.5px;letter-spacing:0;text-transform:capitalize;text-align:center}
+  .iconbtn,.btn-print{min-width:38px;min-height:36px}
+}
+/* Celular deitado (pouca altura): faixa de ferramentas compacta, sobra mais mapa */
+@media (max-height:500px){
+  .top{padding-top:calc(2px + env(safe-area-inset-top))}
+  .tabs button{padding:6px 12px 7px}
+  .iconbtn,.btn-print,.savestate{margin-bottom:3px}
+  .rpanel{min-height:0;padding-top:3px;padding-bottom:3px}
+  .rgroup .cap{display:none}
+  .rbtn{flex-direction:row;gap:5px;max-width:none;min-width:0;padding:5px 8px;white-space:nowrap}
+  .rbtn svg.i{width:18px;height:18px}
 }
 
 /* Painel de caminhamento GPS */
