@@ -318,9 +318,9 @@ const HINTS_TOUCH={
   select:'<b>Selecionar:</b> toque numa feição para ver medidas, vértices e memorial. Os botões abaixo editam, movem ou excluem.',
   vertices:'<b>Editar vértices:</b> arraste um vértice para movê-lo; arraste o meio de um lado para criar outro. Para apagar, ative <b>Remover vértice</b> e toque no vértice.',
   mover:'<b>Mover:</b> toque na feição e arraste-a para a nova posição.',
-  ponto:'<b>Ponto:</b> toque no mapa, ou use <b>Medidas</b> para digitar E/N.',
-  linha:'<b>Linha:</b> toque para inserir vértices e depois em <b>Concluir</b>. Em <b>Medidas</b> você digita distância e azimute ou E/N.',
-  poligono:'<b>Polígono:</b> toque nos vértices e depois em <b>Concluir</b>. Em <b>Medidas</b> você digita distância e azimute ou E/N.',
+  ponto:'<b>Ponto:</b> toque no mapa, ou use <b>Distância e azimute</b> (ao lado de Polígono) para digitar E/N.',
+  linha:'<b>Linha:</b> toque para inserir vértices e depois em <b>Concluir</b>. Para digitar medidas, use <b>Distância e azimute</b>.',
+  poligono:'<b>Polígono:</b> toque nos vértices e depois em <b>Concluir</b>. Para digitar medidas, use <b>Distância e azimute</b>.',
   mdist:'<b>Medir distância:</b> toque nos pontos e depois em <b>Concluir</b>.',
   marea:'<b>Medir área:</b> toque nos vértices e depois em <b>Concluir</b>.'
 };
@@ -339,22 +339,25 @@ function renderEditBar(){ const el=$('#editbar'); if(!el) return; if(!TOUCH||!$(
     if(t==='vertices') h+=B('delvtx','apagarvtx','Remover vértice',{pr:S.delVtx})+B('done','ok','Pronto',{cls:'primary'});
     if(t==='mover') h+=B('done','ok','Pronto',{cls:'primary'});
     if((t==='mdist'||t==='marea')&&measureSource.getFeatures().length) h+=B('clearm','limpar','Limpar medidas'); }
-  if(['ponto','linha','poligono','cota'].includes(t)) h+=B('cad','azimute','Medidas',{pr:S.cadOpen});
   if(DRAW_TOOLS.includes(t)&&!sk) h+=B('done','fechar','Sair',{});
   el.innerHTML=h; el.hidden=false; }
-function syncCadbar(){ const on=['ponto','linha','poligono','cota'].includes(S.tool); $('#cadbar').hidden=!(on&&(!TOUCH||S.cadOpen)); }
+function syncCadbar(){ const on=['ponto','linha','poligono','cota'].includes(S.tool); $('#cadbar').hidden=!(on&&(!TOUCH||S.cadOpen)); const b=$('[data-act="distaz"]'); b&&b.setAttribute('aria-pressed',on&&S.cadOpen); }
+/* Botão "Distância e azimute" (ao lado de Polígono): abre a entrada de medidas; sem ferramenta de desenho ativa, começa um polígono */
+function toggleDistAz(){ const on=['ponto','linha','poligono','cota'].includes(S.tool); if(!on){ setTool('poligono'); S.cadOpen=true; } else S.cadOpen=!S.cadOpen;
+  syncCadbar(); if(S.cadOpen&&!$('#cadbar').hidden){ const bar=$('#cadbar'); if(!I.sketch&&S.tool!=='ponto') bar.classList.add('abs'); else if(S.tool!=='ponto') bar.classList.remove('abs');
+    setCadMode(); if(!I.sketch&&S.tool!=='ponto') toast('Marque o primeiro vértice: toque no mapa ou digite E/N.',3500); } }
+function setCadMode(){ const bar=$('#cadbar'); if(S.tool==='ponto') bar.classList.add('abs'); $('#cadMode').textContent=bar.classList.contains('abs')?'Az':'E/N'; }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-eb]'); if(!b) return; const a=b.dataset.eb;
   if(a==='undo') undo(); if(a==='redo') redo(); if(a==='backvtx'&&I.draw) I.draw.removeLastPoint(); if(a==='abort'&&I.draw) I.draw.abortDrawing(); if(a==='finish'&&I.draw&&I.sketch) I.draw.finishDrawing();
   if(a==='vertices'||a==='mover') setTool(a); if(a==='del') deleteSelected(); if(a==='done') setTool('select'); if(a==='clearm') clearMeasures();
   if(a==='delvtx'){ S.delVtx=!S.delVtx; toast(S.delVtx?'Toque no vértice que deseja remover.':'Remoção de vértice desligada.',2200); }
-  if(a==='cad'){ S.cadOpen=!S.cadOpen; syncCadbar(); }
   setTimeout(renderEditBar,0); });
 function setTool(t){
   [I.draw,I.modify,I.translate].forEach(x=>x&&map.removeInteraction(x)); I.draw=I.modify=I.translate=null; I.sketch=null;
   map.removeInteraction(I.select); if(I.coordKey){ ol.Observable.unByKey(I.coordKey); I.coordKey=null; }
   if(typeof closeIdentify==='function') closeIdentify();
   S.tool=t; $$('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t?'true':'false'));
-  showHint(t); S.delVtx=false; syncCadbar(); $('#map').classList.toggle('crosshair',!['select','vertices','mover'].includes(t));
+  showHint(t); S.delVtx=false; if(!['ponto','linha','poligono','cota'].includes(t)) S.cadOpen=false; syncCadbar(); $('#map').classList.toggle('crosshair',!['select','vertices','mover'].includes(t));
   if(['select','vertices','mover'].includes(t)){ map.addInteraction(I.select);
     if(t==='vertices'){ I.modify=new ol.interaction.Modify({features:I.select.getFeatures(),pixelTolerance:TOUCH?20:12,deleteCondition:e=>ol.events.condition.singleClick(e)&&(S.delVtx||ol.events.condition.altKeyOnly(e))}); I.modify.on('modifyend',()=>{commit();renderFeaturePanel();}); map.addInteraction(I.modify); }
     if(t==='mover'){ I.translate=new ol.interaction.Translate({features:I.select.getFeatures()}); I.translate.on('translateend',()=>{commit();renderFeaturePanel();}); map.addInteraction(I.translate); } }

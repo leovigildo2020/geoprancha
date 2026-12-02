@@ -31,7 +31,7 @@ const ACTIONS={
   salvar:async()=>{ clearTimeout(saveT); await persistProject(); toast($('#saveState')?.dataset.s==='err'?'Não foi possível salvar no aparelho. Use “Salvar cópia (.json)”.':'Projeto salvo neste aparelho. Ele aparece em Meus projetos.'); },
   importar:()=>{ $('#fileImport').accept='.zip,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.geojson,.json,.gpx,.csv,.txt,.tif,.tiff,.png,.jpg,.jpeg,.pgw,.jgw,.pngw,.jpgw,.wld'; $('#fileImport').click(); },
   raster:()=>{ $('#fileImport').accept='.tif,.tiff,.png,.jpg,.jpeg,.pgw,.jgw,.pngw,.jpgw,.wld,.prj'; $('#fileImport').click(); toast('GeoTIFF sozinho, ou imagem + world file (.pgw/.jgw) selecionados juntos.',4500); },
-  csv:()=>openCoordsModal(), azdist:()=>openTraverseModal(), retmed:()=>openRectModal(), irpara:()=>openGotoModal(), xyz:()=>openXYZModal(),
+  distaz:()=>toggleDistAz(),  csv:()=>openCoordsModal(), azdist:()=>openTraverseModal(), retmed:()=>openRectModal(), irpara:()=>openGotoModal(), xyz:()=>openXYZModal(),
   expvet:()=>openExportVector(), expimg:()=>openExportImage(), layout:()=>openLayout(),
   duplicar:()=>duplicateSelected(), excluir:()=>deleteSelected(), desfazer:()=>undo(), refazer:()=>redo(),
   atributos:()=>{ const a=$('#attr'); a.hidden=!a.hidden; if(!a.hidden) renderAttrTable(); },
@@ -60,10 +60,12 @@ const mw=$('#mapwrap'); mw.addEventListener('dragover',e=>{ e.preventDefault(); 
 $('#cadAddPolar').addEventListener('click',()=>{ const d=parseNum($('#cadDist').value), az=parseAngle($('#cadAz').value); if(!(d>0)||!isFinite(az)) return toast('Informe a distância (m) e o azimute (graus).');
   if(!isMetric()) return toast('Entrada por distância exige SRC em metros (UTM ou plano local).'); const p=lastFixed(); if(!p) return toast('Marque o primeiro vértice (clique no mapa ou digite E/N).');
   cadAppend([p[0]+d*Math.sin(az*RAD),p[1]+d*Math.cos(az*RAD)]); $('#cadDist').value=''; $('#cadDist').focus(); });
-$('#cadAddAbs').addEventListener('click',()=>{ const x=parseCoordVal($('#cadE').value), y=parseCoordVal($('#cadN').value); if(!isFinite(x)||!isFinite(y)) return toast('Informe E/X e N/Y.'); let c=[x,y]; if(!isMetric()) c=ol.proj.fromLonLat([x,y],S.crs); cadAppend(c); $('#cadE').value=''; $('#cadN').value=''; $('#cadE').focus(); });
+$('#cadAddAbs').addEventListener('click',()=>{ const x=parseCoordVal($('#cadE').value), y=parseCoordVal($('#cadN').value); if(!isFinite(x)||!isFinite(y)) return toast('Informe E/X e N/Y.'); let c=[x,y]; if(!isMetric()) c=ol.proj.fromLonLat([x,y],S.crs); cadAppend(c); $('#cadE').value=''; $('#cadN').value=''; if(TOUCH&&S.tool!=='ponto'){ $('#cadbar').classList.remove('abs'); setCadMode(); } $('#cadE').focus(); });
 ['#cadDist','#cadAz'].forEach(s=>$(s).addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#cadAddPolar').click(); } }));
 ['#cadE','#cadN'].forEach(s=>$(s).addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#cadAddAbs').click(); } }));
 $('#cadUndo').addEventListener('click',()=>{ I.draw&&I.draw.removeLastPoint(); });
+$('#cadMode').addEventListener('click',()=>{ $('#cadbar').classList.toggle('abs'); setCadMode(); });
+$('#cadClose').addEventListener('click',()=>{ S.cadOpen=false; syncCadbar(); });
 $('#cadFinish').addEventListener('click',()=>{ if(I.draw&&I.sketch) I.draw.finishDrawing(); else toast('Nada sendo desenhado.'); });
 
 /* Teclado */
