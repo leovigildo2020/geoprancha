@@ -108,6 +108,19 @@ async def main():
         check(sc < g0['s'], f"prancha: pinça aproxima (1:{g0['s']} → 1:{sc})")
         await pg.evaluate('closeLayout()')
 
+        # celular (tela de toque): barra de edição substitui atalhos de teclado
+        tctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+        await tctx.route('**/*', route); tp = await tctx.new_page(); await tp.goto(url); await tp.wait_for_timeout(2500)
+        await tp.evaluate("selectFeature(S.layers.flatMap(L=>L.type==='vector'?L.source.getFeatures():[]).find(f=>f.getGeometry().getType()==='Polygon'))")
+        await tp.click('[data-eb=vertices]'); await tp.click('[data-eb=delvtx]')
+        n0 = await tp.evaluate('selFeature().getGeometry().getCoordinates()[0].length')
+        xy = await tp.evaluate("(()=>{const r=$('#map').getBoundingClientRect(),p=map.getPixelFromCoordinate(selFeature().getGeometry().getCoordinates()[0][1]);return [r.left+p[0],r.top+p[1]];})()")
+        await tp.touchscreen.tap(xy[0], xy[1]); await tp.wait_for_timeout(600)
+        n1 = await tp.evaluate('selFeature().getGeometry().getCoordinates()[0].length')
+        hint = await tp.evaluate("$('#hint').textContent")
+        check(n1 == n0 - 1 and 'Alt' not in hint, f'toque: remover vértice pela barra de edição ({n0 - 1}→{n1 - 1} vértices), dica sem atalhos de teclado')
+        await tctx.close()
+
         # GPS simulado: coleta por vértice
         await pg.evaluate('gpsOpen()'); await pg.wait_for_timeout(800)
         await pg.click('[data-gp=start]')

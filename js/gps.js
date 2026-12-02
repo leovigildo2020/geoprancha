@@ -97,8 +97,8 @@ document.addEventListener('visibilitychange',()=>{ const s=GPS.session; if(docum
   if(!NATIVE&&s.mode==='continuo'&&!s.paused&&gap>15000) toast(`O navegador pausou o GPS por ${Math.round(gap/1000)} s (tela apagada ou outro app aberto): esse trecho ficou reto. Mantenha a tela ligada, ou use o app Android (APK), que grava com a tela apagada.`,9000); });
 
 /* Painel */
-function gpsOpen(){ if(!gpsSecureOK()) return; $('#gpsPanel').hidden=false; $('#hint').hidden=true; $('#cadbar').hidden=true; gpsWatchStart(); gpsRender(); }
-function gpsClose(){ if(GPS.session){ toast('O caminhamento continua salvo. Reabra o painel para continuar.',4000); } $('#gpsPanel').hidden=true; $('#hint').hidden=false; if(!GPS.session) gpsWatchStop(); }
+function gpsOpen(){ if(!gpsSecureOK()) return; $('#gpsPanel').hidden=false; $('#hint').hidden=true; $('#cadbar').hidden=true; gpsWatchStart(); gpsRender(); renderEditBar(); }
+function gpsClose(){ if(GPS.session){ toast('O caminhamento continua salvo. Reabra o painel para continuar.',4000); } $('#gpsPanel').hidden=true; $('#hint').hidden=false; syncCadbar(); renderEditBar(); if(!GPS.session) gpsWatchStop(); }
 function seg(id,opts,val){ return `<div class="seg" id="${id}">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`; }
 function gpsRender(){ const el=$('#gpsPanel'); if(!el||el.hidden) return; const s=GPS.session, L=GPS.last; const cfg=s||Object.assign({},GPS_DEF,gpsPrefs(),gpsReadSettings());
   const q=!L?'wait':L.acc<=5?'good':L.acc<=cfg.maxAcc?'ok':'bad'; const qtxt={wait:GPS.watch===null?'GPS desligado':'Aguardando sinal…',good:`±${nf(L?.acc||0,1)} m · bom`,ok:`±${nf(L?.acc||0,1)} m · aceitável`,bad:`±${nf(L?.acc||0,1)} m · fraco`}[q];
