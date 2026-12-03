@@ -178,8 +178,19 @@ svg.i.sm{width:16px;height:16px}
 .lay-top .grow{flex:1}
 .lay-body{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:0}
 .lay-side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:thin}
-.lay-stage{position:relative;overflow:hidden;display:grid;place-items:center;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 35%,transparent) 10px 11px)}
-.lay-stage canvas{box-shadow:0 6px 30px rgba(0,0,0,.28);background:#fff;touch-action:none}
+.lay-view{position:relative;min-height:0;min-width:0;display:grid}
+.lay-stage{position:relative;overflow:auto;display:flex;padding:24px 24px 72px;scrollbar-width:thin;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 35%,transparent) 10px 11px)}
+.lay-stage canvas{margin:auto;flex:none;box-shadow:0 6px 30px rgba(0,0,0,.28);background:#fff;touch-action:none}
+.lay.looking .lay-stage canvas{cursor:grab}
+.lay-zoom{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:2px;padding:4px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+.lay-zoom button{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--fg);font:600 15px var(--ui);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.lay-zoom button[data-lz="out"],.lay-zoom button[data-lz="in"]{font-size:22px;line-height:1}
+.lay-zoom button:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
+.lay-zoom button[aria-pressed="true"]{background:var(--accent-fill);color:#1c1405}
+.lay-zoom svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#lzPct{min-width:58px;font-variant-numeric:tabular-nums}
+.lay.full .lay-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.lay.full .lay-side{display:none}
 .ellist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:6px}
 .ellist li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
 .ellist li:last-child{border-bottom:0}

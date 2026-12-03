@@ -131,11 +131,14 @@ function drawLayout(ctx,k,mapImg,preview){ const [W,H]=pageDims(), Lo=LY(), m=Lo
   ctx.strokeStyle='#111'; ctx.lineWidth=0.6*k; ctx.strokeRect(m.l*k,m.t*k,(W-m.l-m.r)*k,(H-m.t-m.b)*k); ctx.restore(); }
 
 /* Pré-visualização interativa */
-const LS={k:1,dpr:1,sel:'mapa',drag:null,mapImg:null,mapKey:'',tok:0,panMode:true,panOff:null,zoomF:null,ptrs:new Map(),timer:null};
-function sizeCanvas(){ const st=$('#layStage'), cv=$('#layCanvas'); const [W,H]=pageDims(); const pad=28; const aw=Math.max(100,st.clientWidth-pad*2), ah=Math.max(100,st.clientHeight-pad*2);
-  const css=Math.min(aw/W,ah/H); LS.dpr=Math.min(2,window.devicePixelRatio||1); LS.k=css*LS.dpr; cv.width=Math.round(W*LS.k); cv.height=Math.round(H*LS.k); cv.style.width=W*css+'px'; cv.style.height=H*css+'px'; }
+const LS={k:1,dpr:1,sel:'mapa',drag:null,mapImg:null,mapKey:'',tok:0,panMode:true,panOff:null,zoomF:null,ptrs:new Map(),timer:null,view:1,look:false,cp:new Map(),vg:null};
+function sizeCanvas(){ const st=$('#layStage'), cv=$('#layCanvas'); const [W,H]=pageDims(); const cs=getComputedStyle(st), px=v=>parseFloat(v)||0; /* folha inteira visível acima da barra de zoom */
+  const aw=Math.max(100,st.clientWidth-px(cs.paddingLeft)-px(cs.paddingRight)), ah=Math.max(100,st.clientHeight-px(cs.paddingTop)-px(cs.paddingBottom));
+  const css=Math.min(aw/W,ah/H)*LS.view; let dpr=Math.min(2,window.devicePixelRatio||1);
+  /* com zoom alto, limita os pixels do canvas (memória do celular) */ const cw=W*css, chh=H*css, maxA=TOUCH?10e6:20e6; if(cw*chh*dpr*dpr>maxA) dpr=Math.sqrt(maxA/(cw*chh)); dpr=Math.min(dpr,8000/Math.max(cw,chh));
+  LS.dpr=dpr; LS.k=css*LS.dpr; cv.width=Math.round(W*LS.k); cv.height=Math.round(H*LS.k); cv.style.width=W*css+'px'; cv.style.height=H*css+'px'; }
 function drawPreview(){ if($('#lay').hidden) return; const cv=$('#layCanvas'), ctx=cv.getContext('2d'); const k=LS.k; drawLayout(ctx,k,LS.mapImg,true);
-  const e=elById(LS.sel); if(e&&e.vis){ ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#e08a00'; ctx.lineWidth=1.5*LS.dpr; ctx.strokeRect(e.x*k,e.y*k,e.w*k,e.h*k); ctx.setLineDash([]); ctx.fillStyle='#e08a00'; const hs=HANDLE*LS.dpr; ctx.fillRect((e.x+e.w)*k-hs,(e.y+e.h)*k-hs,hs,hs);
+  const e=LS.look?null:elById(LS.sel); if(e&&e.vis){ ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='#e08a00'; ctx.lineWidth=1.5*LS.dpr; ctx.strokeRect(e.x*k,e.y*k,e.w*k,e.h*k); ctx.setLineDash([]); ctx.fillStyle='#e08a00'; const hs=HANDLE*LS.dpr; ctx.fillRect((e.x+e.w)*k-hs,(e.y+e.h)*k-hs,hs,hs);
     if(e.id==='mapa'&&LS.panMode){ /* alça para mover o quadro (o arraste no interior move o conteúdo) */ const x=e.x*k, y=e.y*k; ctx.fillRect(x,y,hs*1.6,hs*1.6); ctx.strokeStyle='#fff'; ctx.lineWidth=1.4*LS.dpr; const c=hs*0.8, r=hs*0.5; ctx.beginPath(); ctx.moveTo(x+c-r,y+c); ctx.lineTo(x+c+r,y+c); ctx.moveTo(x+c,y+c-r); ctx.lineTo(x+c,y+c+r); ctx.stroke(); }
     ctx.restore(); } }
 const HANDLE=12; /* lado das alças em px de tela: grande o bastante para o dedo */
@@ -147,16 +150,50 @@ async function refreshMapPreview(){ if($('#lay').hidden) return; const e=elById(
 function toMM(ev){ const r=$('#layCanvas').getBoundingClientRect(); return [(ev.clientX-r.left)*LS.dpr/LS.k,(ev.clientY-r.top)*LS.dpr/LS.k]; }
 function hitEl(p){ const els=LY().els.filter(e=>e.vis&&e.w); for(let i=els.length-1;i>=0;i--){ const e=els[i]; if(p[0]>=e.x&&p[0]<=e.x+e.w&&p[1]>=e.y&&p[1]<=e.y+e.h) return e; } return null; }
 function scaleStep(sc,dir){ const i=SCALES.findIndex(s=>s>=sc); return SCALES[Math.max(0,Math.min(SCALES.length-1,(i<0?SCALES.length-1:i)+dir))]; }
-function bindLayoutCanvas(){ const cv=$('#layCanvas'); const P=LS.ptrs;
+/* Zoom da pré-visualização (só a vista: não altera escala, elementos nem a exportação) */
+const LAY_ZOOMS=[1,1.5,2,3,4,6,8];
+function setLayZoom(z,ax,ay){ const st=$('#layStage'), cv=$('#layCanvas'); z=Math.max(1,Math.min(8,z)); const sr=st.getBoundingClientRect(); if(ax==null){ ax=sr.left+sr.width/2; ay=sr.top+sr.height/2; }
+  const W=pageDims()[0], r=cv.getBoundingClientRect(), c0=r.width/W, mm=[(ax-r.left)/c0,(ay-r.top)/c0];
+  LS.view=z; sizeCanvas(); const c1=parseFloat(cv.style.width)/W; st.scrollLeft=cv.offsetLeft+mm[0]*c1-(ax-sr.left); st.scrollTop=cv.offsetTop+mm[1]*c1-(ay-sr.top);
+  drawPreview(); scheduleMap(); layZoomUI(); }
+function layZoomStep(dir){ const v=LS.view; const n=dir>0?LAY_ZOOMS.find(z=>z>v+0.01):[...LAY_ZOOMS].reverse().find(z=>z<v-0.01);
+  if(dir>0&&v<=1.01&&!LS.look){ setLayLook(true); toast(TOUCH?'Modo Visualizar: elementos travados. Arraste para percorrer e use dois dedos para ampliar.':'Modo Visualizar: elementos travados. Arraste para percorrer; Ctrl + roda do mouse amplia.',5000); }
+  setLayZoom(n??v); }
+function setLayLook(on){ LS.look=!!on; LS.drag=null; $('#lay').classList.toggle('looking',LS.look); $('[data-lz="look"]').setAttribute('aria-pressed',String(LS.look)); drawPreview(); }
+function layZoomUI(){ const b=$('#lzPct'); if(b) b.textContent=Math.round(LS.view*100)+'%'; }
+function bindLayZoom(){ $('#layZoom').addEventListener('click',ev=>{ const b=ev.target.closest('[data-lz]'); if(!b) return; const a=b.dataset.lz;
+    if(a==='look') setLayLook(!LS.look); else if(a==='in') layZoomStep(1); else if(a==='out') layZoomStep(-1); else if(a==='fit') setLayZoom(1);
+    else if(a==='full'){ const on=!$('#lay').classList.contains('full'); $('#lay').classList.toggle('full',on); b.setAttribute('aria-pressed',String(on)); requestAnimationFrame(()=>{ LS.mapKey=''; setLayZoom(LS.view); }); } }); }
+/* gesto de vista: um dedo percorre, dois dedos ampliam (sem tocar nos elementos) */
+function viewGesture(type,ev){ const st=$('#layStage'), cv=$('#layCanvas'), C=LS.cp;
+  if(type==='down'){ C.set(ev.pointerId,[ev.clientX,ev.clientY]); startVG(); return; }
+  if(type==='move'){ const old=C.get(ev.pointerId); if(!old) return; C.set(ev.pointerId,[ev.clientX,ev.clientY]); const g=LS.vg; if(!g) return;
+    if(C.size===1){ st.scrollLeft-=ev.clientX-old[0]; st.scrollTop-=ev.clientY-old[1]; return; }
+    const [a,b]=[...C.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]), mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]; const z=Math.max(1,Math.min(8,g.view0*d/g.d0)), s=z/g.view0;
+    cv.style.width=g.w0*s+'px'; cv.style.height=g.h0*s+'px'; const sr=st.getBoundingClientRect(), c1=g.w0*s/pageDims()[0];
+    st.scrollLeft=cv.offsetLeft+g.mm[0]*c1-(mid[0]-sr.left); st.scrollTop=cv.offsetTop+g.mm[1]*c1-(mid[1]-sr.top); g.z=z; g.mid=mid; return; }
+  /* up/cancel */ if(!C.delete(ev.pointerId)) return; const g=LS.vg; if(g&&g.z!=null&&C.size<2){ LS.vg=null; setLayZoom(g.z,g.mid[0],g.mid[1]); } startVG(); }
+function startVG(){ const C=LS.cp, cv=$('#layCanvas'); if(!C.size){ LS.vg=null; return; } const g={view0:LS.view,w0:cv.offsetWidth,h0:cv.offsetHeight,z:null};
+  if(C.size>=2){ const [a,b]=[...C.values()]; g.d0=Math.max(10,Math.hypot(a[0]-b[0],a[1]-b[1])); const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2], r=cv.getBoundingClientRect(), c=r.width/pageDims()[0]; g.mm=[(mid[0]-r.left)/c,(mid[1]-r.top)/c]; g.mid=mid; }
+  LS.vg=g; }
+function bindLayoutCanvas(){ const cv=$('#layCanvas'); const P=LS.ptrs; bindLayZoom();
+  /* modo Visualizar (ou gesto de vista em andamento): nada é editado */
+  cv.addEventListener('pointerdown',ev=>{ if(!LS.look&&!LS.cp.size) return; ev.stopImmediatePropagation(); try{ cv.setPointerCapture(ev.pointerId); }catch(e){} viewGesture('down',ev); });
+  cv.addEventListener('pointermove',ev=>{ if(!LS.cp.has(ev.pointerId)) return; ev.stopImmediatePropagation(); viewGesture('move',ev); });
+  const vEnd=ev=>{ if(!LS.cp.has(ev.pointerId)) return; ev.stopImmediatePropagation(); viewGesture('up',ev); };
+  cv.addEventListener('pointerup',vEnd); cv.addEventListener('pointercancel',vEnd);
   const pinchDist=()=>{ const [a,b]=[...P.values()]; return Math.hypot(a[0]-b[0],a[1]-b[1]); };
   cv.addEventListener('pointerdown',ev=>{ const p=toMM(ev); P.set(ev.pointerId,p); try{ cv.setPointerCapture(ev.pointerId); }catch(e){}
     const d0=LS.drag; if(P.size===2&&d0&&d0.e.id==='mapa'&&(d0.mode==='pan'||d0.mode==='move')){ /* dois dedos sobre o mapa: pinça muda a escala */
       if(d0.mode==='move'){ d0.e.x=d0.g0.x; d0.e.y=d0.g0.y; } LS.panOff=null; LS.drag={mode:'pinch',e:d0.e,dist0:pinchDist(),scale0:LY().scale}; drawPreview(); return; }
+    if(P.size===2){ /* dois dedos fora do mapa: amplia a vista e desfaz o arraste que começou */
+      if(d0&&d0.g0){ Object.assign(d0.e,{x:d0.g0.x,y:d0.g0.y,w:d0.g0.w,h:d0.g0.h}); } LS.drag=null; LS.panOff=null; drawPreview();
+      for(const id of [...P.keys()]){ const q=P.get(id), r=cv.getBoundingClientRect(), c=r.width/pageDims()[0]; LS.cp.set(id,[r.left+q[0]*c,r.top+q[1]*c]); } P.clear(); LS.cp.set(ev.pointerId,[ev.clientX,ev.clientY]); startVG(); return; }
     if(P.size>1) return;
     const sel=elById(LS.sel); const hs=HANDLE/(LS.k/LS.dpr)*(ev.pointerType==='touch'?1.5:1);
     if(sel&&sel.vis&&Math.abs(p[0]-(sel.x+sel.w))<hs&&Math.abs(p[1]-(sel.y+sel.h))<hs){ LS.drag={mode:'resize',e:sel,p0:p,g0:{...sel}}; }
     else if(sel&&sel.vis&&sel.id==='mapa'&&LS.panMode&&p[0]>=sel.x-hs*0.3&&p[0]<=sel.x+hs*1.6&&p[1]>=sel.y-hs*0.3&&p[1]<=sel.y+hs*1.6){ LS.drag={mode:'move',e:sel,p0:p,g0:{...sel}}; }
-    else { const e=hitEl(p); if(!e){ LS.sel=null; renderLaySide(); drawPreview(); return; }
+    else { const e=hitEl(p); if(!e){ LS.sel=null; renderLaySide(); drawPreview(); P.delete(ev.pointerId); viewGesture('down',ev); return; }
       if(LS.sel!==e.id){ LS.sel=e.id; renderLaySide(); }
       if(e.id==='mapa'&&LS.panMode){ LS.drag={mode:'pan',e,p0:p,c0:layCenter().slice()}; } else LS.drag={mode:'move',e,p0:p,g0:{...e}}; }
     drawPreview(); });
@@ -173,13 +210,13 @@ function bindLayoutCanvas(){ const cv=$('#layCanvas'); const P=LS.ptrs;
     if(d.mode==='pan'){ const upm=(LY().scale/1000)/gpu(S.crs,d.c0); LY().center=[d.c0[0]-(p[0]-d.p0[0])*upm,d.c0[1]+(p[1]-d.p0[1])*upm]; scheduleMap(); }
     if(d.e.id==='mapa'&&d.mode==='resize') scheduleMap(); renderLaySide(true); scheduleSave(); };
   cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
-  cv.addEventListener('wheel',ev=>{ const p=toMM(ev); const e=hitEl(p); if(!e||e.id!=='mapa') return; ev.preventDefault(); LY().scale=scaleStep(LY().scale,ev.deltaY>0?1:-1); renderLaySide(true); drawPreview(); scheduleMap(); },{passive:false}); }
+  cv.addEventListener('wheel',ev=>{ if(ev.ctrlKey){ ev.preventDefault(); setLayZoom(LS.view*(ev.deltaY<0?1.2:1/1.2),ev.clientX,ev.clientY); return; } if(LS.look) return; const p=toMM(ev); const e=hitEl(p); if(!e||e.id!=='mapa') return; ev.preventDefault(); LY().scale=scaleStep(LY().scale,ev.deltaY>0?1:-1); renderLaySide(true); drawPreview(); scheduleMap(); },{passive:false}); }
 
 function fitLayoutToContent(){ const Lo=LY(); const r=refFeature(); let ex=allExtent(); if(!ex&&r) ex=r.f.getGeometry().getExtent(); if(!ex){ Lo.center=map.getView().getCenter(); Lo.scale=nearestScale(currentScale()); return; }
   const e=elById('mapa'); const c=ol.extent.getCenter(ex); const g=gpu(S.crs,c); const need=Math.max((ex[2]-ex[0])*g/(e.w*0.88),(ex[3]-ex[1])*g/(e.h*0.88))*1000; Lo.center=c; Lo.scale=SCALES.find(s=>s>=need)||Math.ceil(need/1000)*1000; }
 function nearestScale(v){ return SCALES.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a); }
 function openLayout(){ const fresh=!S.layout; LY(); if(fresh){ const e=elById('selo'); Object.assign(e.p,LAYOUT_DEFAULTS()); fitLayoutToContent(); } if(!LY().center) fitLayoutToContent();
-  $('#lay').hidden=false; LS.sel=LS.sel||'mapa'; $('#layDpi').value=String(LY().dpi); requestAnimationFrame(()=>{ sizeCanvas(); renderLaySide(); LS.mapKey=''; drawPreview(); refreshMapPreview(); }); }
+  $('#lay').hidden=false; LS.sel=LS.sel||'mapa'; LS.view=1; setLayLook(false); layZoomUI(); $('#layDpi').value=String(LY().dpi); requestAnimationFrame(()=>{ sizeCanvas(); renderLaySide(); LS.mapKey=''; drawPreview(); refreshMapPreview(); }); }
 function closeLayout(){ $('#lay').hidden=true; scheduleSave(); }
 
 /* Painel lateral do compositor */
