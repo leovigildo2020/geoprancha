@@ -2,7 +2,7 @@
    - App (HTML/CSS/JS/bibliotecas): guardado na instalação, abre offline.
    - Tiles de mapas de fundo: cache-first, guardados conforme são vistos ou baixados.
    Ao alterar qualquer arquivo do app, AUMENTE a versão abaixo para os usuários receberem a atualização. */
-const VERSION='gp-app-v11';
+const VERSION='gp-app-v12';
 const TILE_CACHE='gp-tiles-v1';
 const FONT_CACHE='gp-fonts-v1';
 const SHELL=['./','index.html','manifest.webmanifest','css/app.css',
