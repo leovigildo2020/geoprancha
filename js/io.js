@@ -10,6 +10,7 @@ async function importFiles(fileList){ const files=[...fileList]; if(!files.lengt
       if(g.geojson||g.json) n+=await importGeoJSONText(await (g.geojson||g.json).text(),g._base);
       if(g.gpx) n+=addFeatures(g._base,new ol.format.GPX().readFeatures(await g.gpx.text(),readOpts('EPSG:4326')));
       if(g.tif||g.tiff) n+=await importGeoTIFF(g.tif||g.tiff);
+      if(g.pdf) n+=await importGeoPDF(g.pdf);
       const img=g.png||g.jpg||g.jpeg; if(img){ const wf=g.pgw||g.jgw||g.pngw||g.jpgw||g.wld; if(!wf) toast('Imagem sem arquivo de georreferência (.pgw/.jgw/.wld). Selecione os dois juntos.',5000); else n+=await importWorldImage(img,wf,g.prj); }
       if((g.csv||g.txt)&&!g.shp){ busy(false); const f=g.csv||g.txt; openCoordsModal(await f.text(),g._base); }
       if(g.dbf&&!g.shp&&!g.zip) toast('Selecione também o arquivo .shp (e de preferência .shx, .dbf, .prj) do mesmo shapefile.',5000);
@@ -59,13 +60,97 @@ async function importGeoTIFF(file){ busy('Lendo GeoTIFF…'); const tiff=await G
     for(let i=0,j=0;i<w*h;i++,j+=k){ d[i*4]=rgb[j]*f; d[i*4+1]=rgb[j+1]*f; d[i*4+2]=rgb[j+2]*f; d[i*4+3]=k===4?rgb[j+3]:255; if(k===4&&f!==1) d[i*4+3]=rgb[j+3]>0?255:0; } }
   else { const r=(await img.readRasters({width:w,height:h,samples:[0],interleave:true})); let mn=Infinity,mx=-Infinity; for(const v of r){ if(v===nd||!isFinite(v)) continue; if(v<mn) mn=v; if(v>mx) mx=v; } const sp=(mx-mn)||1;
     for(let i=0;i<r.length;i++){ const v=r[i]; if(v===nd||!isFinite(v)){ d[i*4+3]=0; continue; } const g=Math.round((v-mn)/sp*255); d[i*4]=d[i*4+1]=d[i*4+2]=g; d[i*4+3]=255; } }
-  ctx.putImageData(id,0,0); addRaster(file.name,await canvasBlob(cv),bbox,code); return 1; }
+  ctx.putImageData(id,0,0); addRaster(file.name,await canvasBlob(cv),bbox,code); return 0; }
+/* ---------- GeoPDF (ISO 32000 /VP /Measure /GEO) como imagem de fundo ---------- */
+let _pdfjs=null;
+function loadPdfJs(){ if(_pdfjs) return _pdfjs; _pdfjs=new Promise((res,rej)=>{ if(window.pdfjsLib) return res(window.pdfjsLib); const s=document.createElement('script'); s.src='vendor/pdf.min.js';
+  s.onload=()=>{ if(!window.pdfjsLib) return rej(new Error('leitor de PDF indisponível')); pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js'; res(pdfjsLib); };
+  s.onerror=()=>{ _pdfjs=null; rej(new Error('leitor de PDF indisponível nesta versão do app')); }; document.head.appendChild(s); }); return _pdfjs; }
+/* Leitor mínimo de objetos PDF: só o necessário para achar /VP, /Measure e /GCS. */
+function pdfParser(bytes){ const txt=new TextDecoder('latin1').decode(bytes); const idx=new Map(); const re=/(\d+)\s+(\d+)\s+obj\b/g; let m;
+  while((m=re.exec(txt))) idx.set(+m[1],{src:txt,pos:re.lastIndex});
+  const cache=new Map(); let objStmDone=false;
+  const WS=/[\s\0]/, DELIM=/[\s\0()<>\[\]{}\/%]/;
+  function parseAt(s,p){ const skip=()=>{ for(;;){ while(p<s.length&&WS.test(s[p])) p++; if(s[p]==='%'){ while(p<s.length&&s[p]!=='\n'&&s[p]!=='\r') p++; } else break; } };
+    function val(){ skip(); const c=s[p];
+      if(c==='<'&&s[p+1]==='<'){ p+=2; const d={}; for(;;){ skip(); if(s[p]==='>'&&s[p+1]==='>'){ p+=2; return d; } if(s[p]!=='/'){ p++; continue; } const k=name(); d[k]=val(); } }
+      if(c==='['){ p++; const a=[]; for(;;){ skip(); if(s[p]===']'){ p++; return a; } if(p>=s.length) return a; a.push(val()); } }
+      if(c==='/') return {n:name()};
+      if(c==='('){ p++; let depth=1,out=''; while(p<s.length){ const ch=s[p++]; if(ch==='\\'){ const e=s[p++]; const map={n:'\n',r:'\r',t:'\t',b:'\b',f:'\f'}; if(map[e]) out+=map[e]; else if(/[0-7]/.test(e)){ let o=e; while(o.length<3&&/[0-7]/.test(s[p])) o+=s[p++]; out+=String.fromCharCode(parseInt(o,8)); } else if(e==='\r'||e==='\n'){ if(e==='\r'&&s[p]==='\n') p++; } else out+=e; continue; } if(ch==='(') depth++; else if(ch===')'){ if(!--depth) break; } out+=ch; } return out; }
+      if(c==='<'){ p++; let h=''; while(p<s.length&&s[p]!=='>') h+=s[p++]; p++; h=h.replace(/\s/g,''); let out=''; for(let i=0;i<h.length;i+=2) out+=String.fromCharCode(parseInt((h[i]+(h[i+1]||'0')),16)); return out; }
+      let t=''; while(p<s.length&&!DELIM.test(s[p])) t+=s[p++]; if(!t){ p++; return null; }
+      if(/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)){ const save=p; const r=/^\s+(\d+)\s+R(?=[\s\0()<>\[\]{}\/%]|$)/.exec(s.slice(p,p+24)); if(r&&/^\d+$/.test(t)){ p+=r[0].length; return {r:+t}; } p=save; return parseFloat(t); }
+      if(t==='true') return true; if(t==='false') return false; return null; }
+    function name(){ p++; let t=''; while(p<s.length&&!DELIM.test(s[p])) t+=s[p++]; return t.replace(/#([0-9a-f]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16))); }
+    const v=val(); skip(); return {v,end:p}; }
+  async function inflate(u8){ const ds=new DecompressionStream('deflate'); const b=await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer(); return new Uint8Array(b); }
+  async function loadObjStms(){ objStmDone=true; if(typeof DecompressionStream==='undefined') return;
+    for(const [num,o] of [...idx]){ if(o.src!==txt) continue; const head=txt.slice(o.pos,o.pos+400); if(!/\/Type\s*\/ObjStm/.test(head)) continue;
+      try{ const {v,end}=parseAt(txt,o.pos); if(!v||!/Flate/.test(JSON.stringify(v.Filter||''))) continue; let a=txt.indexOf('stream',end); a+=6; if(txt[a]==='\r') a++; if(txt[a]==='\n') a++;
+        let len=typeof v.Length==='number'?v.Length:txt.indexOf('endstream',a)-a; const data=await inflate(bytes.subarray(a,a+len)); const s=new TextDecoder('latin1').decode(data);
+        const nums=s.slice(0,v.First).trim().split(/\s+/).map(Number); for(let i=0;i+1<nums.length;i+=2) if(!idx.has(nums[i])) idx.set(nums[i],{src:s,pos:v.First+nums[i+1]}); }catch(e){ console.warn('ObjStm',num,e); } } }
+  async function obj(n){ if(cache.has(n)) return cache.get(n); let o=idx.get(n); if(!o&&!objStmDone){ await loadObjStms(); o=idx.get(n); } if(!o) return null; const v=parseAt(o.src,o.pos).v; cache.set(n,v); return v; }
+  async function res(v){ return v&&typeof v==='object'&&'r' in v&&Object.keys(v).length===1?await obj(v.r):v; }
+  return {obj,res,loadObjStms}; }
+async function geoPdfViewports(bytes,pageRefs){ const P=pdfParser(bytes); const out=[];
+  for(let i=0;i<pageRefs.length;i++){ const ref=pageRefs[i]; let page=ref?await P.obj(ref.num):null; if(!page){ await P.loadObjStms(); page=ref?await P.obj(ref.num):null; } if(!page) continue;
+    let vps=await P.res(page.VP); if(!vps) continue; if(!Array.isArray(vps)) vps=[vps];
+    for(let vp of vps){ vp=await P.res(vp); if(!vp) continue; const ms=await P.res(vp.Measure); if(!ms||(ms.Subtype&&ms.Subtype.n!=='GEO')) continue;
+      const bbox=(await P.res(vp.BBox))||[]; const gpts=(await P.res(ms.GPTS))||[]; const lpts=(await P.res(ms.LPTS))||null; const bounds=(await P.res(ms.Bounds))||null; const gcs=(await P.res(ms.GCS))||{};
+      const num=a=>Array.isArray(a)?a.map(Number):null; if(bbox.length!==4||gpts.length<6) continue;
+      out.push({page:i+1,name:typeof vp.Name==='string'?vp.Name:'',bbox:num(bbox),gpts:num(gpts),lpts:num(lpts),bounds:num(bounds),epsg:Number(gcs.EPSG)||null,wkt:typeof gcs.WKT==='string'?gcs.WKT:'',geo:gcs.Type&&gcs.Type.n==='GEOGCS'}); } }
+  return out; }
+function fitAffine(src,dst){ /* mínimos quadrados: dst = [a b c; d e f]·[x y 1] */ const n=src.length; let Sxx=0,Sxy=0,Syy=0,Sx=0,Sy=0,bx=[0,0,0],by=[0,0,0];
+  for(let i=0;i<n;i++){ const [x,y]=src[i],[X,Y]=dst[i]; Sxx+=x*x; Sxy+=x*y; Syy+=y*y; Sx+=x; Sy+=y; bx[0]+=x*X; bx[1]+=y*X; bx[2]+=X; by[0]+=x*Y; by[1]+=y*Y; by[2]+=Y; }
+  const M=[[Sxx,Sxy,Sx],[Sxy,Syy,Sy],[Sx,Sy,n]]; const solve=b=>{ const A=M.map((r,i)=>[...r,b[i]]); for(let c=0;c<3;c++){ let piv=c; for(let r=c+1;r<3;r++) if(Math.abs(A[r][c])>Math.abs(A[piv][c])) piv=r; [A[c],A[piv]]=[A[piv],A[c]]; if(Math.abs(A[c][c])<1e-12) throw new Error('pontos de controle degenerados');
+      for(let r=0;r<3;r++){ if(r===c) continue; const f=A[r][c]/A[c][c]; for(let k=c;k<4;k++) A[r][k]-=f*A[c][k]; } } return A.map((r,i)=>r[3]/r[i]); };
+  return [...solve(bx),...solve(by)]; }
+function geoPdfCRS(vp,center){ let code=vp.epsg&&CRS_INFO['EPSG:'+vp.epsg]?'EPSG:'+vp.epsg:null; if(!code&&vp.wkt&&!vp.geo) code=detectCRSfromWKT(vp.wkt);
+  if(code&&ol.proj.get(code)?.getUnits()!=='m') code=null;
+  if(!code){ /* PDF em coordenadas geográficas: usa o fuso UTM SIRGAS 2000 do centro */ const z=Math.floor((center[0]+180)/6)+1; const c=center[1]<0?'EPSG:'+(31960+z):'EPSG:'+(31954+z); code=CRS_INFO[c]?c:(isMetric()&&!isLocal()?S.crs:'EPSG:3857'); }
+  return code; }
+async function importGeoPDF(file){ busy('Lendo GeoPDF…'); const bytes=new Uint8Array(await file.arrayBuffer()); const lib=await loadPdfJs();
+  const doc=await lib.getDocument({data:bytes.slice(),isEvalSupported:false,disableFontFace:false}).promise; const refs=[];
+  try{ for(let i=1;i<=doc.numPages;i++){ const pg=await doc.getPage(i); refs.push(pg.ref||null); }
+    let vps=await geoPdfViewports(bytes,refs); if(!vps.length){ busy(false); toast(`“${file.name}” não tem coordenadas embutidas. Use um GeoPDF (padrão ISO, como os do QGIS, ArcGIS e do próprio GeoCroqui) ou um GeoTIFF.`,7000); return 0; }
+    /* em cada página fica só o maior quadro (os menores costumam ser mapas de situação) */
+    const byPage={}; vps.forEach(v=>{ const a=Math.abs((v.bbox[2]-v.bbox[0])*(v.bbox[3]-v.bbox[1])); if(!byPage[v.page]||a>byPage[v.page]._a) byPage[v.page]=Object.assign(v,{_a:a}); }); vps=Object.values(byPage);
+    let n=0; for(const vp of vps){ busy(`Desenhando GeoPDF${vps.length>1?` (página ${vp.page})`:''}…`); const pg=await doc.getPage(vp.page);
+      const ll=[]; for(let i=0;i+1<vp.gpts.length;i+=2) ll.push([vp.gpts[i+1],vp.gpts[i]]); /* GPTS = pares latitude, longitude */
+      const lp=vp.lpts&&vp.lpts.length===vp.gpts.length?vp.lpts:[0,0,0,1,1,1,1,0].slice(0,vp.gpts.length);
+      const [x0,y0,x1,y1]=vp.bbox, X0=Math.min(x0,x1),X1=Math.max(x0,x1),Y0=Math.min(y0,y1),Y1=Math.max(y0,y1);
+      const toPage=(u,v)=>[X0+u*(X1-X0),Y0+v*(Y1-Y0)];
+      const cen=ll.reduce((s,c)=>[s[0]+c[0]/ll.length,s[1]+c[1]/ll.length],[0,0]); const code=geoPdfCRS(vp,cen);
+      const dst=ll.map(c=>ol.proj.transform(c,'EPSG:4326',code));
+      const base=pg.getViewport({scale:1}); const pc=[[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]].map(p=>base.convertToViewportPoint(p[0],p[1]));
+      const cw=Math.max(...pc.map(p=>p[0]))-Math.min(...pc.map(p=>p[0])), ch=Math.max(...pc.map(p=>p[1]))-Math.min(...pc.map(p=>p[1]));
+      const maxPx=TOUCH?3072:4096, sc=Math.min(maxPx/Math.max(cw,ch),12); const vpt=pg.getViewport({scale:sc});
+      const vc=[[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]].map(p=>vpt.convertToViewportPoint(p[0],p[1])); const ox=Math.floor(Math.min(...vc.map(p=>p[0]))), oy=Math.floor(Math.min(...vc.map(p=>p[1])));
+      const W=Math.max(1,Math.ceil(Math.max(...vc.map(p=>p[0]))-ox)), H=Math.max(1,Math.ceil(Math.max(...vc.map(p=>p[1]))-oy));
+      const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+      await pg.render({canvasContext:ctx,viewport:vpt,transform:[1,0,0,1,-ox,-oy],annotationMode:0}).promise;
+      const toPx=(u,v)=>{ const p=toPage(u,v), q=vpt.convertToViewportPoint(p[0],p[1]); return [q[0]-ox,q[1]-oy]; };
+      const src=[]; for(let i=0;i+1<lp.length;i+=2) src.push(toPx(lp[i],lp[i+1]));
+      const [a,b,c,d,e,f]=fitAffine(src,dst); const geo=(x,y)=>[a*x+b*y+c,d*x+e*y+f];
+      const rmse=Math.sqrt(src.reduce((s,p,i)=>{ const g=geo(p[0],p[1]); return s+(g[0]-dst[i][0])**2+(g[1]-dst[i][1])**2; },0)/src.length);
+      const cor=[[0,0],[W,0],[W,H],[0,H]].map(p=>geo(p[0],p[1])); const ext=[Math.min(...cor.map(p=>p[0])),Math.min(...cor.map(p=>p[1])),Math.max(...cor.map(p=>p[0])),Math.max(...cor.map(p=>p[1]))];
+      /* reamostra para a grade norte-acima do SRC (corrige rotação/escala diferente) e recorta pela moldura do mapa */
+      const r=Math.sqrt(Math.abs(a*e-b*d)); const ow=Math.max(1,Math.round((ext[2]-ext[0])/r)), oh=Math.max(1,Math.round((ext[3]-ext[1])/r)); const k=Math.min(1,(maxPx*1.25)/Math.max(ow,oh));
+      const out=document.createElement('canvas'); out.width=Math.max(1,Math.round(ow*k)); out.height=Math.max(1,Math.round(oh*k)); const rr=(ext[2]-ext[0])/out.width, rv=(ext[3]-ext[1])/out.height; const o=out.getContext('2d');
+      o.setTransform(a/rr,-d/rv,b/rr,-e/rv,(c-ext[0])/rr,(ext[3]-f)/rv);
+      const bd=vp.bounds&&vp.bounds.length>=6?vp.bounds:null; if(bd){ o.beginPath(); for(let i=0;i+1<bd.length;i+=2){ const q=toPx(bd[i],bd[i+1]); i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1]); } o.closePath(); o.clip(); }
+      o.imageSmoothingQuality='high'; o.drawImage(cv,0,0); cv.width=cv.height=1;
+      if(rmse>Math.max(r*3,5)) toast(`Atenção: os pontos de controle do GeoPDF divergem ${nf(rmse,1)} m entre si (projeção diferente do PDF). A posição pode ter erro dessa ordem.`,7000);
+      const nm=file.name.replace(/\.pdf$/i,'')+(vps.length>1?` · pág. ${vp.page}`:'')+(vp.name&&vps.length>1?` (${vp.name})`:'');
+      addRaster(nm,await canvasBlob(out,'image/webp',0.9),ext,code); out.width=out.height=1; n++; }
+    return 0; /* imagens não contam como feições (addRaster já avisa) */ }
+  finally{ doc.destroy(); } }
 async function importWorldImage(imgFile,wfFile,prjFile){ const wf=(await wfFile.text()).trim().split(/\s+/).map(parseFloat); if(wf.length<6||wf.some(isNaN)) throw new Error('arquivo de georreferência inválido');
   const [A,D,B,E,C,F]=wf; if(Math.abs(D)>1e-9||Math.abs(B)>1e-9) toast('A imagem tem rotação no world file; ela será exibida sem rotação.',5000);
   const url=URL.createObjectURL(imgFile); const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
   const minx=C-A/2, maxy=F-E/2, maxx=minx+A*im.naturalWidth, miny=maxy+E*im.naturalHeight;
   let code=prjFile?detectCRSfromWKT(await prjFile.text()):null; if(!code){ busy(false); code=await askCRS(`Em qual SRC está a imagem “${imgFile.name}”?`,isMetric()&&!isLocal()?S.crs:'EPSG:4674'); if(!code) return 0; }
-  URL.revokeObjectURL(url); addRaster(imgFile.name,imgFile,[minx,miny,maxx,maxy],code); return 1; }
+  URL.revokeObjectURL(url); addRaster(imgFile.name,imgFile,[minx,miny,maxx,maxy],code); return 0; }
 function addRaster(name,blob,extent,code,o={}){ const proj=isLocal()?'LOCAL':code; const url=URL.createObjectURL(blob); const src=new ol.source.ImageStatic({url,imageExtent:extent,projection:proj,interpolate:true});
   const L=createRasterLayer(name,new ol.layer.Image({source:src}),o); L.src={blob,extent,code}; if(o.zoom!==false){ zoomToExtent(isLocal()?extent:ol.proj.transformExtent(extent,code,S.crs),22); toast('Imagem carregada: '+name); scheduleSave(); } return L; }
 

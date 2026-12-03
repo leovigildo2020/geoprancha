@@ -93,6 +93,7 @@ async def main():
         for k in ('pdf', 'geopdf'):
             f = await dl(f"exportLayout('{k}')"); data = f.read_bytes()
             check(data.startswith(b'%PDF') and (k == 'pdf' or b'/GPTS' in data), f'prancha {k}')
+            if k == 'geopdf': geopdf = f
 
         # arrastar dentro do quadro do mapa desloca o conteúdo, não o quadro; pinça troca a escala
         g0 = await pg.evaluate("(()=>{const e=elById('mapa');return {x:e.x,y:e.y,c:layCenter().slice(),s:LY().scale};})()")
@@ -107,6 +108,15 @@ async def main():
             return LY().scale;})()''')
         check(sc < g0['s'], f"prancha: pinça aproxima (1:{g0['s']} → 1:{sc})")
         await pg.evaluate('closeLayout()')
+
+        # GeoPDF gerado pela própria prancha volta como imagem de fundo no lugar certo
+        nr = await pg.evaluate("S.layers.filter(L=>L.type==='raster').length")
+        await pg.set_input_files('#fileImport', str(geopdf))
+        await pg.wait_for_function(f"S.layers.filter(L=>L.type==='raster').length>{nr}", timeout=60000)
+        ok = await pg.evaluate("""(()=>{ const R=S.layers.find(L=>L.type==='raster'&&/\\.?geo|prancha/i.test(L.name))||S.layers.filter(L=>L.type==='raster').pop();
+            const e=R.src.extent, p=S.layers.find(L=>L.type==='vector'&&L.source.getFeatures().some(f=>f.getGeometry().getType()==='Polygon')).source.getExtent();
+            return {inside:e[0]<=p[0]&&e[1]<=p[1]&&e[2]>=p[2]&&e[3]>=p[3], code:R.src.code, crs:S.crs, w:e[2]-e[0]}; })()""")
+        check(ok['inside'] and ok['code'] == ok['crs'], f"importa GeoPDF como fundo georreferenciado ({ok['code']}, {ok['w']:.0f} m de largura)")
 
         # celular (tela de toque): barra de edição substitui atalhos de teclado
         tctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)

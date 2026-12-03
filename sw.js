@@ -2,11 +2,11 @@
    - App (HTML/CSS/JS/bibliotecas): guardado na instalação, abre offline.
    - Tiles de mapas de fundo: cache-first, guardados conforme são vistos ou baixados.
    Ao alterar qualquer arquivo do app, AUMENTE a versão abaixo para os usuários receberem a atualização. */
-const VERSION='gp-app-v10';
+const VERSION='gp-app-v11';
 const TILE_CACHE='gp-tiles-v1';
 const FONT_CACHE='gp-fonts-v1';
 const SHELL=['./','index.html','manifest.webmanifest','css/app.css',
-  'vendor/ol.css','vendor/ol.js','vendor/proj4.js','vendor/jszip.min.js','vendor/shp.min.js','vendor/jspdf.umd.min.js','vendor/geotiff.js',
+  'vendor/ol.css','vendor/ol.js','vendor/proj4.js','vendor/jszip.min.js','vendor/shp.min.js','vendor/jspdf.umd.min.js','vendor/geotiff.js','vendor/pdf.min.js','vendor/pdf.worker.min.js',
   'js/core.js','js/io.js','js/layout.js','js/symbology.js','js/identify.js','js/gps.js','js/offline.js','js/projects.js','js/main.js',
   'icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
 const TILE_HOSTS=/arcgisonline\.com|google\.com|openstreetmap\.org|opentopomap\.org|cartocdn\.com/;
