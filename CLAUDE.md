@@ -18,7 +18,7 @@ index.html          marcação da interface (faixa de ferramentas, painéis, com
 css/app.css         tema claro/escuro via tokens em :root (não use cores literais fora dos tokens)
 js/core.js          utilidades, SRC (proj4), estado S, mapa OpenLayers, estilos/rótulos, camadas,
                     interações de desenho, histórico (desfazer), painel da feição, memorial, modal
-js/io.js            importação (SHP/KML/GeoJSON/GPX/CSV/GeoTIFF/world file), entrada por azimute,
+js/io.js            importação (SHP/KML/GeoJSON/GPX/CSV/GeoTIFF/GeoPDF/world file), entrada por azimute,
                     exportação (SHP e DBF com escritores próprios, DXF R12, KML, GeoJSON, CSV),
                     renderização fora da tela e GeoTIFF
 js/layout.js        compositor de impressão: elementos em mm, desenho em canvas, PDF via jsPDF,
@@ -69,6 +69,7 @@ Se o Chromium do Playwright não puder ser baixado no ambiente, ao menos rode `n
 
 - **Atualização do app:** o `sw.js` serve página e código sempre do cache da própria versão (nunca mistura versões) e baixa a versão nova com `cache:'reload'`, contornando o cache HTTP de 10 min do GitHub Pages. Quando o novo service worker assume, `offline.js` salva o projeto e recarrega a página. Não volte para “rede primeiro” só no HTML: isso misturava versões.
 
+- **Importar GeoPDF:** `importGeoPDF` (io.js) lê /VP /Measure /GEO com um leitor mínimo de objetos PDF (inclui object streams) e desenha a página com pdf.js 3.11 (`vendor/pdf.min.js`, carregado só quando preciso, sempre com `isEvalSupported:false` por causa da CVE-2024-4367). A imagem é reamostrada para o SRC do PDF (ou fuso UTM SIRGAS se o PDF for geográfico) e entra por `addRaster`.
 - O GeoPDF depende do formato do PDF gerado pelo jsPDF 2.5.1. Se atualizar o jsPDF, rode o teste da prancha GeoPDF.
 - Mapas Google podem bloquear CORS. O app tenta um “modo compatível” automaticamente (`noCorsKeys` em `core.js`), e nesse caso a exportação de imagem com esse fundo falha.
 - **APK Android:** não edite `apk/www` (cópia gerada). Código que só vale no APK usa `NATIVE` (definido em `gps.js`); no APK o GPS usa o plugin `BackgroundGeolocation` (grava com a tela apagada). No APK, `download()` grava no cache e abre o Compartilhar (`@capacitor/filesystem` + `@capacitor/share`), o botão Voltar é tratado em `offline.js` e o filtro `accept` dos seletores de arquivo é removido (o Android esconderia .shp, .gpx…). A janela ocupa só a área fora das barras do sistema (`adjustMarginsForEdgeToEdge`). Detalhes em `apk/README.md`.

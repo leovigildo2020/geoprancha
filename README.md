@@ -20,7 +20,7 @@ Baixe sempre a versão mais recente em https://github.com/leovigildo2020/geopran
 - **Memorial descritivo** gerado a partir do polígono selecionado.
 - **Informações (ⓘ):** toque numa feição para ver os atributos em popup (campo: valor), com área, perímetro ou coordenadas.
 - **Sistemas de referência:** SIRGAS 2000 (geográficas e UTM 18S–25S, 18N–22N), WGS 84, SAD69 e plano local para plantas arquitetônicas.
-- **Importa:** Shapefile, KML/KMZ, GeoJSON, GPX, CSV, GeoTIFF e imagem com world file.
+- **Importa:** Shapefile, KML/KMZ, GeoJSON, GPX, CSV, GeoTIFF, GeoPDF (como imagem de fundo georreferenciada) e imagem com world file.
 - **Exporta:** Shapefile, DXF, KML, GeoJSON, CSV de vértices, PNG, PNG georreferenciado e GeoTIFF.
 - **Compositor de impressão** (A4 a A0) com grade de coordenadas, norte, escalas, legenda, quadro de coordenadas, notas e carimbo. Gera PDF, **GeoPDF** e PNG.
 - **Mapas de fundo:** Esri, Google, OSM, OpenTopoMap, Carto e XYZ personalizado.
