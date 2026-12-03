@@ -107,6 +107,18 @@ async def main():
             ev('pointerdown',11,cx-20); ev('pointerdown',12,cx+20); ev('pointermove',11,cx-60); ev('pointermove',12,cx+60); ev('pointerup',11,cx-60); ev('pointerup',12,cx+60);
             return LY().scale;})()''')
         check(sc < g0['s'], f"prancha: pinça aproxima (1:{g0['s']} → 1:{sc})")
+        # zoom da vista: amplia sem mexer em nada; no modo Visualizar arrastar só percorre
+        snap = "JSON.stringify(LY().els.map(e=>[e.x,e.y,e.w,e.h]))+'|'+LY().scale+'|'+layCenter().join(',')"
+        before = await pg.evaluate(snap); w0 = await pg.evaluate("$('#layCanvas').offsetWidth")
+        await pg.click('[data-lz=in]'); await pg.click('[data-lz=in]'); await pg.wait_for_timeout(300)
+        z = await pg.evaluate("({w:$('#layCanvas').offsetWidth,look:LS.look,pct:$('#lzPct').textContent})")
+        r = await pg.evaluate("(()=>{const r=$('#layStage').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];})()")
+        await pg.mouse.move(r[0], r[1]); await pg.mouse.down(); await pg.mouse.move(r[0] - 80, r[1] - 60, steps=5); await pg.mouse.up()
+        scr = await pg.evaluate("$('#layStage').scrollLeft")
+        after = await pg.evaluate(snap)
+        check(z['w'] > w0 * 1.8 and z['look'] and z['pct'] == '200%' and after == before and scr > 0, f"prancha: zoom da vista {z['pct']} sem mover elementos, arrastar percorre")
+        await pg.click('[data-lz=fit]'); await pg.click('[data-lz=look]')
+        check(await pg.evaluate("$('#layCanvas').offsetWidth") == w0 and not await pg.evaluate('LS.look'), 'prancha: Ajustar volta a 100% e modo edição')
         await pg.evaluate('closeLayout()')
 
         # GeoPDF gerado pela própria prancha volta como imagem de fundo no lugar certo

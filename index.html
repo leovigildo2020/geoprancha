@@ -213,7 +213,16 @@
   </div>
   <div class="lay-body">
     <aside class="lay-side" id="laySide"></aside>
-    <div class="lay-stage" id="layStage"><canvas id="layCanvas"></canvas></div>
+    <div class="lay-view">
+      <div class="lay-stage" id="layStage"><canvas id="layCanvas"></canvas></div>
+      <div class="lay-zoom" id="layZoom" role="toolbar" aria-label="Zoom da prancha">
+        <button class="lz-look" data-lz="look" aria-pressed="false" title="Visualizar: trava os elementos; arraste para percorrer e use dois dedos para ampliar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Visualizar</span></button>
+        <button data-lz="out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+        <button data-lz="fit" id="lzPct" title="Ajustar a página à tela">100%</button>
+        <button data-lz="in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+        <button data-lz="full" aria-pressed="false" title="Tela cheia: esconde o painel lateral" aria-label="Tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </div>
   </div>
 </div>
 
