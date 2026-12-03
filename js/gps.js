@@ -26,12 +26,12 @@ const llToMap=ll=>ol.proj.fromLonLat(ll,S.crs);
 const llDist=(a,b)=>ol.sphere.getDistance(a,b);
 function gpsSave(){ try{ if(GPS.session) localStorage.setItem('geoprancha:gps',JSON.stringify(GPS.session)); else localStorage.removeItem('geoprancha:gps'); }catch(e){} }
 function gpsSecureOK(){ if(!('geolocation' in navigator)){ toast('Este navegador não oferece GPS.'); return false; }
-  if(!window.isSecureContext){ modal({title:'GPS indisponível neste endereço',body:'<p style="margin-top:0">O navegador só libera o GPS para páginas servidas por <b>HTTPS</b>. Abra o GeoPrancha pelo endereço publicado no GitHub Pages (ou instalado como app) para usar o caminhamento.</p>',buttons:[{label:'Entendi',primary:true}]}); return false; }
+  if(!window.isSecureContext){ modal({title:'GPS indisponível neste endereço',body:'<p style="margin-top:0">O navegador só libera o GPS para páginas servidas por <b>HTTPS</b>. Abra o GeoCroqui pelo endereço publicado no GitHub Pages (ou instalado como app) para usar o caminhamento.</p>',buttons:[{label:'Entendi',primary:true}]}); return false; }
   if(isLocal()){ toast('O projeto está em plano local. Crie um projeto georreferenciado (UTM SIRGAS 2000) para usar o GPS.',5500); return false; } return true; }
 
 /* Escuta da posição */
 function gpsWatchStart(){ if(GPS.watch!==null) return; GPS.errShown=false;
-  if(BGGEO){ GPS.watch='…'; BGGEO.addWatcher({backgroundTitle:'GeoPrancha · caminhamento GPS',backgroundMessage:'Gravando sua posição. Toque para voltar ao app.',requestPermissions:true,stale:false,distanceFilter:0},(loc,err)=>{
+  if(BGGEO){ GPS.watch='…'; BGGEO.addWatcher({backgroundTitle:'GeoCroqui · caminhamento GPS',backgroundMessage:'Gravando sua posição. Toque para voltar ao app.',requestPermissions:true,stale:false,distanceFilter:0},(loc,err)=>{
       if(err) return gpsOnErr({code:err.code==='NOT_AUTHORIZED'?1:2,message:err.message||String(err)});
       if(loc) gpsOnPos({coords:{longitude:loc.longitude,latitude:loc.latitude,accuracy:loc.accuracy,altitude:loc.altitude},timestamp:loc.time||Date.now()}); })
       .then(id=>{ if(GPS.watch==='…') GPS.watch=id; else BGGEO.removeWatcher({id}); }).catch(e=>{ GPS.watch=null; toast('Não foi possível ligar o GPS: '+(e.message||e),6500); gpsRender(); }); }

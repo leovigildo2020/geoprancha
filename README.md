@@ -1,6 +1,14 @@
-# GeoPrancha
+# GeoCroqui Mapas
+
+<img src="icons/icon-192.png" width="96" alt="Ícone do GeoCroqui Mapas">
+
+**Do campo à planta.** (Antigo GeoPrancha.)
 
 GIS + CAD leve, em português, para **plantas topográficas e arquitetônicas** e **medição em campo com GPS**. Roda no navegador e pode ser instalado no celular como aplicativo, funcionando sem internet.
+
+## Android (APK)
+
+Baixe sempre a versão mais recente em https://github.com/leovigildo2020/geoprancha/releases/latest/download/GeoCroqui.apk e instale por cima da anterior (os projetos são mantidos). Detalhes em [`apk/README.md`](apk/README.md).
 
 ## O que faz
 
@@ -59,7 +67,7 @@ Para rodar no seu computador:
 ```bash
 python3 -m http.server 8000      # depois abra http://localhost:8000
 python3 tests/smoke_test.py      # teste automatizado (requer: pip install playwright && python -m playwright install chromium)
-python3 tools/build_single.py    # gera dist/GeoPrancha.html (arquivo único, sem GPS/offline)
+python3 tools/build_single.py    # gera dist/GeoCroqui.html (arquivo único, sem GPS/offline)
 ```
 
 ## Bibliotecas de terceiros

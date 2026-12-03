@@ -31,7 +31,7 @@ function refFeature(){ const Lo=LY(); let r=Lo.refFid?findFeatureByFid(Lo.refFid
   for(const L of [...S.layers].reverse()){ if(!isVec(L)||!L.visible) continue; const f=L.source.getFeatures().find(x=>!x.get('_kind')&&x.getGeometry()?.getType().includes('Polygon')); if(f) return {f,L}; } return null; }
 function notesText(){ const i=crsInfo(); const cr=basemapCredit(); const n=[]; n.push('Sistema de referência: '+crsDesc(S.crs)+'.');
   n.push(i.utm?'Distâncias, azimutes, área e perímetro calculados no plano de projeção UTM.':i.local?'Coordenadas em sistema topográfico local.':'Distâncias e áreas calculadas sobre o elipsoide de referência.');
-  if(cr) n.push('Imagem de fundo: '+cr+'.'); n.push('Prancha gerada no GeoPrancha em '+todayBR()+'.'); return n.map((t,k)=>`${k+1}. ${t}`).join('\n'); }
+  if(cr) n.push('Imagem de fundo: '+cr+'.'); n.push('Prancha gerada no GeoCroqui Mapas em '+todayBR()+'.'); return n.map((t,k)=>`${k+1}. ${t}`).join('\n'); }
 
 /* Primitivas de desenho (unidades em mm, k = px por mm) */
 const UIF='Barlow,"Segoe UI",Arial,sans-serif', MONOF='"IBM Plex Mono",Consolas,"Courier New",monospace';
@@ -237,7 +237,7 @@ async function exportLayout(kind){ const [W,H]=pageDims(); let dpi=+$('#layDpi')
     const cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round(H*k); drawLayout(cv.getContext('2d'),k,mimg,false);
     if(kind==='png'){ download(await canvasBlob(cv),base+'_prancha.png'); }
     else { const {jsPDF}=window.jspdf; const doc=new jsPDF({orientation:W>H?'l':'p',unit:'mm',format:[W,H],compress:true});
-      doc.addImage(cv.toDataURL('image/jpeg',0.93),'JPEG',0,0,W,H,undefined,'FAST'); doc.setProperties({title:S.projName,subject:elById('titulo').p.text,creator:'GeoPrancha'});
+      doc.addImage(cv.toDataURL('image/jpeg',0.93),'JPEG',0,0,W,H,undefined,'FAST'); doc.setProperties({title:S.projName,subject:elById('titulo').p.text,creator:'GeoCroqui Mapas'});
       let bin=doc.output(); if(kind==='geopdf') bin=injectGeoPDF(bin,W,H,e); const u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i)&255;
       download(new Blob([u8],{type:'application/pdf'}),base+(kind==='geopdf'?'_geopdf.pdf':'_prancha.pdf')); }
     toast(kind==='geopdf'?'GeoPDF exportado. Abra no QGIS, Avenza Maps ou Adobe para ler coordenadas.':'Prancha exportada.',5000); }

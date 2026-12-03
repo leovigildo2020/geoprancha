@@ -4,6 +4,7 @@
   --fg:#18211e; --dim:#5a6964; --accent:#b56d00; --accent-fill:#f2a516; --accent-soft:#f6e3bd;
   --sel:#0a8fa6; --danger:#c2410c; --ok:#15803d; --shadow:0 8px 28px rgba(20,30,27,.18);
   --ui:"Barlow","Segoe UI",system-ui,sans-serif; --cond:"Barlow Semi Condensed","Barlow","Arial Narrow",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --logo-bg:#f4f1ea;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -28,6 +29,8 @@ svg.i.sm{width:16px;height:16px}
 .top{display:flex;align-items:center;gap:14px;padding:calc(6px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;font:700 17px/1 var(--cond);letter-spacing:.02em;white-space:nowrap}
 .brand b{color:var(--accent)}
+.brand svg{background:var(--logo-bg);border-radius:7px;padding:1px;flex:none}
+.brand small{font:600 10.5px var(--cond);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-left:2px}
 .projname{border:1px solid transparent;background:none;padding:3px 6px;border-radius:4px;color:var(--dim);min-width:0;width:170px;font-size:13px}
 .projname:hover,.projname:focus{border-color:var(--line);color:var(--fg)}
 .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;align-self:flex-end;min-width:0;flex:0 1 auto}
@@ -234,6 +237,7 @@ svg.i.sm{width:16px;height:16px}
   .tabs{order:3;flex:1 0 100%;display:flex;justify-content:space-between;gap:0;margin:2px calc(-1 * max(12px,env(safe-area-inset-left))) 0;overflow:visible}
   .tabs button{flex:1 1 auto;padding:10px 3px;font-size:12.5px;letter-spacing:0;text-transform:capitalize;text-align:center}
   .iconbtn,.btn-print{min-width:38px;min-height:36px}
+  .brand span{display:inline}
   .hint{max-width:calc(100% - 72px);font-size:12.5px}
 }
 /* Celular deitado (pouca altura): faixa de ferramentas compacta, sobra mais mapa */

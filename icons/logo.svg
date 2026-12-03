@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- GeoCroqui Mapas: grade, área com curvas de nível, poligonal com vértices e marcador -->
+  <defs>
+    <linearGradient id="gcPin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fa3c4"/><stop offset="1" stop-color="#1d5f86"/></linearGradient>
+    <clipPath id="gcGrid"><rect x="16" y="16" width="68" height="68"/></clipPath>
+  </defs>
+  <g clip-path="url(#gcGrid)">
+    <path d="M56 84C60 72 70 68 75 58S84 44 86 40V86H56Z" fill="#5fa34a"/>
+    <g fill="none" stroke="#7cb85a" stroke-width="1.8" stroke-linecap="round">
+      <path d="M50 84C54 70 64 64 69 55S78 40 84 34"/><path d="M44 84C48 68 58 60 63 51S72 36 80 28"/>
+    </g>
+  </g>
+  <g stroke="#1f4a63" stroke-width="2" stroke-linecap="round">
+    <path d="M16 30H84M16 50H84M16 70H84M30 16V84M50 16V84M70 16V84"/>
+  </g>
+  <path d="M62 20H80" stroke="#f2b630" stroke-width="3" stroke-linecap="round"/>
+  <path d="M19 81L46 61 69 71 72 38 80 20" fill="none" stroke="#173a52" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46 61C40 52 28 44 28 33A18 18 0 1 1 64 33C64 44 52 52 46 61Z" fill="url(#gcPin)" stroke="#173a52" stroke-width="2.4" stroke-linejoin="round"/>
+  <circle cx="46" cy="33" r="7.5" fill="#fff" stroke="#173a52" stroke-width="2"/>
+  <g stroke="#173a52" stroke-width="2">
+    <circle cx="19" cy="81" r="4.2" fill="#f2a516"/><circle cx="46" cy="61" r="4.4" fill="#f2c230"/>
+    <circle cx="69" cy="71" r="4" fill="#3fa3c4"/><circle cx="72" cy="38" r="4" fill="#7cb85a"/><circle cx="80" cy="20" r="4.2" fill="#f2a516"/>
+  </g>
+</svg>

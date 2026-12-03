@@ -1,4 +1,4 @@
-"""Teste de fumaça do GeoPrancha (Playwright + Chromium).
+"""Teste de fumaça do GeoCroqui Mapas (Playwright + Chromium).
 
 Uso:
     pip install playwright && python -m playwright install chromium

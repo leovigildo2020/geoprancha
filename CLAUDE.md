@@ -1,6 +1,6 @@
-# CLAUDE.md — guia do projeto GeoPrancha
+# CLAUDE.md — guia do projeto GeoCroqui Mapas
 
-App web estático (sem build, sem framework) de GIS + CAD em **português do Brasil**, publicado no GitHub Pages como PWA. Usuário principal: engenheiro florestal que faz plantas topográficas, PRAD, ASV e medições de campo no Cerrado (SIRGAS 2000 / UTM).
+App web estático (sem build, sem framework) de GIS + CAD chamado **GeoCroqui Mapas** (antigo GeoPrancha) em **português do Brasil**, publicado no GitHub Pages como PWA. Usuário principal: engenheiro florestal que faz plantas topográficas, PRAD, ASV e medições de campo no Cerrado (SIRGAS 2000 / UTM).
 
 ## Regras de ouro
 
@@ -29,10 +29,10 @@ js/identify.js      ferramenta Informações (ⓘ): popup com atributos “campo
 js/gps.js           caminhamento GPS (por vértice com média ponderada, contínuo com filtros), painel de campo
 js/offline.js       registro do service worker, instalação PWA, download de tiles para uso offline
 js/projects.js      Meus projetos: vários projetos no IndexedDB (salvamento automático, rasters incluídos),
-                    arquivo .geoprancha.json com imagens embutidas
+                    arquivo .geocroqui.json com imagens embutidas (lê também .geoprancha.json)
 js/main.js          ligação da interface (ações, teclado, abas), projeto de exemplo, inicialização
 sw.js               cache do app (página e código sempre do mesmo cache da versão) e cache de tiles
-tools/build_single.py  gera dist/GeoPrancha.html em arquivo único (sem GPS/offline)
+tools/build_single.py  gera dist/GeoCroqui.html em arquivo único (sem GPS/offline)
 tests/smoke_test.py    teste de ponta a ponta com Playwright
 apk/                   app Android (Capacitor) que embute o app web; gerado por .github/workflows/apk.yml
 ```
@@ -72,4 +72,5 @@ Se o Chromium do Playwright não puder ser baixado no ambiente, ao menos rode `n
 - O GeoPDF depende do formato do PDF gerado pelo jsPDF 2.5.1. Se atualizar o jsPDF, rode o teste da prancha GeoPDF.
 - Mapas Google podem bloquear CORS. O app tenta um “modo compatível” automaticamente (`noCorsKeys` em `core.js`), e nesse caso a exportação de imagem com esse fundo falha.
 - **APK Android:** não edite `apk/www` (cópia gerada). Código que só vale no APK usa `NATIVE` (definido em `gps.js`); no APK o GPS usa o plugin `BackgroundGeolocation` (grava com a tela apagada). No APK, `download()` grava no cache e abre o Compartilhar (`@capacitor/filesystem` + `@capacitor/share`), o botão Voltar é tratado em `offline.js` e o filtro `accept` dos seletores de arquivo é removido (o Android esconderia .shp, .gpx…). A janela ocupa só a área fora das barras do sistema (`adjustMarginsForEdgeToEdge`). Detalhes em `apk/README.md`.
+- **Nome antigo:** o app se chamava GeoPrancha. Identificadores internos continuam com `geoprancha` de propósito (repositório e endereço do GitHub Pages, `appId` Android, alias da chave, IndexedDB e chaves `geoprancha:*` do localStorage, caches `gp-*`): mudá-los perderia os projetos salvos ou impediria a atualização do APK por cima. Projetos salvos marcam `app:'GeoCroqui'`, e os antigos (`'GeoPrancha'`) continuam aceitos. O ícone vem de `icons/logo.svg`.
 - Não habilite download em massa de tiles de OSM, OpenTopoMap ou Carto: as políticas desses serviços proíbem (`NO_BULK` em `offline.js`).
