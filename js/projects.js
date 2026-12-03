@@ -2,7 +2,7 @@
 /* =====================================================================
    Meus projetos: vários projetos guardados no aparelho (IndexedDB),
    com salvamento automático, imagens raster incluídas e exportação
-   em arquivo .geoprancha.json (com as imagens embutidas).
+   em arquivo .geocroqui.json (lê também os antigos .geoprancha.json) (com as imagens embutidas).
    ===================================================================== */
 const PDB={p:null};
 function idb(){ if(PDB.p) return PDB.p; PDB.p=new Promise((res,rej)=>{ const r=indexedDB.open('geoprancha',1);
@@ -30,8 +30,8 @@ async function openRecord(rec){ loadProject(Object.assign({},rec.dados,{id:rec.i
 /* Arquivo .json com imagens embutidas */
 const blobToDataURL=b=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(b); });
 async function exportProjectFile(){ busy('Preparando arquivo…'); try{ const p=projectObj(); p.rasters=[]; for(const L of S.layers) if(L.type==='raster'&&L.src) p.rasters.push({id:L.id,extent:L.src.extent,code:L.src.code,data:await blobToDataURL(L.src.blob)});
-    download(new Blob([JSON.stringify(p)],{type:'application/json'}),safeName(S.projName)+'.geoprancha.json'); toast('Cópia do projeto salva em arquivo, com as imagens incluídas.'); } finally{ busy(false); } }
-async function importProjectFile(file){ try{ const p=JSON.parse(await file.text()); if(p.app!=='GeoPrancha') throw new Error('o arquivo não é um projeto GeoPrancha');
+    download(new Blob([JSON.stringify(p)],{type:'application/json'}),safeName(S.projName)+'.geocroqui.json'); toast('Cópia do projeto salva em arquivo, com as imagens incluídas.'); } finally{ busy(false); } }
+async function importProjectFile(file){ try{ const p=JSON.parse(await file.text()); if(p.app!=='GeoCroqui'&&p.app!=='GeoPrancha') throw new Error('o arquivo não é um projeto do GeoCroqui');
     await persistProject(); const rasters=[]; for(const r of p.rasters||[]) rasters.push({id:r.id,extent:r.extent,code:r.code,blob:await (await fetch(r.data)).blob()});
     delete p.rasters; p.id=uid(); S.projCreated=Date.now(); loadProject(p,rasters); await persistProject(); toast('Projeto aberto e guardado em Meus projetos: '+S.projName); }
   catch(err){ toast('Não foi possível abrir: '+err.message,6000); } }

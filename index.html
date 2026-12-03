@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GeoPrancha</title>
+<title>GeoCroqui Mapas</title>
 <meta name="description" content="GIS + CAD leve em português para plantas topográficas, arquitetônicas e medição em campo com GPS.">
 <meta name="theme-color" content="#19211f">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,7 +17,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><path d="M6 8.5l6.5-3 6 4-2.2 8.8-8.6.2z" fill="#f2b630" fill-opacity=".25" stroke="#f2b630" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6" cy="8.5" r="1.6" fill="#e0218a"/><circle cx="12.5" cy="5.5" r="1.6" fill="#e0218a"/><circle cx="18.5" cy="9.5" r="1.6" fill="#e0218a"/><circle cx="16.3" cy="18.3" r="1.6" fill="#e0218a"/><circle cx="7.7" cy="18.5" r="1.6" fill="#e0218a"/></svg><span>Geo<b>Prancha</b></span></div>
+  <div class="brand"><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"> <defs>  <linearGradient id="gcPin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fa3c4"/><stop offset="1" stop-color="#1d5f86"/></linearGradient>  <clipPath id="gcGrid"><rect x="16" y="16" width="68" height="68"/></clipPath> </defs> <g clip-path="url(#gcGrid)">  <path d="M56 84C60 72 70 68 75 58S84 44 86 40V86H56Z" fill="#5fa34a"/>  <g fill="none" stroke="#7cb85a" stroke-width="1.8" stroke-linecap="round">   <path d="M50 84C54 70 64 64 69 55S78 40 84 34"/><path d="M44 84C48 68 58 60 63 51S72 36 80 28"/>  </g> </g> <g stroke="#1f4a63" stroke-width="2" stroke-linecap="round">  <path d="M16 30H84M16 50H84M16 70H84M30 16V84M50 16V84M70 16V84"/> </g> <path d="M62 20H80" stroke="#f2b630" stroke-width="3" stroke-linecap="round"/> <path d="M19 81L46 61 69 71 72 38 80 20" fill="none" stroke="#173a52" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/> <path d="M46 61C40 52 28 44 28 33A18 18 0 1 1 64 33C64 44 52 52 46 61Z" fill="url(#gcPin)" stroke="#173a52" stroke-width="2.4" stroke-linejoin="round"/> <circle cx="46" cy="33" r="7.5" fill="#fff" stroke="#173a52" stroke-width="2"/> <g stroke="#173a52" stroke-width="2">  <circle cx="19" cy="81" r="4.2" fill="#f2a516"/><circle cx="46" cy="61" r="4.4" fill="#f2c230"/>  <circle cx="69" cy="71" r="4" fill="#3fa3c4"/><circle cx="72" cy="38" r="4" fill="#7cb85a"/><circle cx="80" cy="20" r="4.2" fill="#f2a516"/> </g></svg><span>Geo<b>Croqui</b> <small>Mapas</small></span></div>
   <input id="projName" class="projname" value="Projeto sem título" aria-label="Nome do projeto">
   <span class="savestate" id="saveState" data-s="ok" aria-live="polite">Salvo</span>
   <nav class="tabs" role="tablist">
@@ -218,7 +218,7 @@
 </div>
 
 <input type="file" id="fileImport" multiple hidden accept=".zip,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.geojson,.json,.gpx,.csv,.txt,.tif,.tiff,.png,.jpg,.jpeg,.pgw,.jgw,.pngw,.jpgw,.wld,.tfw">
-<input type="file" id="fileProject" hidden accept=".json,.geoprancha">
+<input type="file" id="fileProject" hidden accept=".json,.geocroqui,.geoprancha">
 <div class="toast" id="toast" hidden></div>
 <div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyMsg">Processando…</span></div></div>
 

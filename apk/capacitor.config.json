@@ -1,6 +1,6 @@
 {
   "appId": "io.github.leovigildo2020.geoprancha",
-  "appName": "GeoPrancha",
+  "appName": "GeoCroqui Mapas",
   "webDir": "www",
   "android": {
     "allowMixedContent": false,

@@ -1,7 +1,7 @@
 {
   "name": "geoprancha-android",
   "private": true,
-  "description": "Empacota o GeoPrancha (app web da raiz do reposit\u00f3rio) como APK Android com Capacitor.",
+  "description": "Empacota o GeoCroqui Mapas (app web da raiz do reposit\u00f3rio) como APK Android com Capacitor.",
   "scripts": {
     "web": "node scripts/copy-web.mjs",
     "sync": "npm run web && cap sync android"

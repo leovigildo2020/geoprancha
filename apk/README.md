@@ -1,11 +1,12 @@
-# GeoPrancha para Android (APK)
+# GeoCroqui Mapas para Android (APK)
 
 O APK embute o mesmo app web da raiz do repositório (com [Capacitor](https://capacitorjs.com)) e acrescenta
 o GPS em segundo plano: o caminhamento continua gravando com a tela apagada (notificação “Caminhamento GPS”).
 
 ## Baixar e atualizar
 
-- APK mais recente: https://github.com/leovigildo2020/geoprancha/releases/latest/download/GeoPrancha.apk
+- APK mais recente: https://github.com/leovigildo2020/geoprancha/releases/latest/download/GeoCroqui.apk
+  (o link antigo `.../GeoPrancha.apk` continua funcionando)
 - Para atualizar, baixe de novo e instale por cima. Os projetos salvos no aparelho são mantidos.
 - O próprio app avisa quando há um APK mais novo.
 

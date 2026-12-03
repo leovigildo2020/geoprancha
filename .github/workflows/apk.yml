@@ -1,6 +1,6 @@
-# Gera o APK Android do GeoPrancha e publica como release do GitHub.
+# Gera o APK Android do GeoCroqui Mapas (antigo GeoPrancha) e publica como release do GitHub.
 # Link fixo para baixar sempre a versão mais nova:
-#   https://github.com/leovigildo2020/geoprancha/releases/latest/download/GeoPrancha.apk
+#   https://github.com/leovigildo2020/geoprancha/releases/latest/download/GeoCroqui.apk
 # Requer dois segredos do repositório (Settings › Secrets and variables › Actions):
 #   APK_KEYSTORE_BASE64   chave de assinatura (.jks) em base64
 #   APK_KEYSTORE_PASSWORD senha da chave
@@ -67,7 +67,9 @@ jobs:
           export APK_KEYSTORE="$RUNNER_TEMP/geoprancha.jks"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GeoPrancha.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GeoCroqui.apk"
+          # Cópia com o nome antigo: apps instalados antes da troca de nome baixam a atualização por este link
+          cp "$GITHUB_WORKSPACE/GeoCroqui.apk" "$GITHUB_WORKSPACE/GeoPrancha.apk"
 
       - name: Testa a compilação (sem chave, não publica)
         if: ${{ !steps.chave.outputs.ok }}
@@ -83,7 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "apk-v${{ github.run_number }}" GeoPrancha.apk \
-            --title "GeoPrancha Android ${APK_VERSION_NAME}" \
-            --notes "Baixe GeoPrancha.apk e instale por cima da versão anterior. Os projetos salvos no aparelho são mantidos." \
+          gh release create "apk-v${{ github.run_number }}" GeoCroqui.apk GeoPrancha.apk \
+            --title "GeoCroqui Mapas Android ${APK_VERSION_NAME}" \
+            --notes "Baixe GeoCroqui.apk e instale por cima da versão anterior. Os projetos salvos no aparelho são mantidos." \
             --latest

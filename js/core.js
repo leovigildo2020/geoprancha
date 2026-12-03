@@ -426,7 +426,7 @@ function redo(){ if(H.idx<H.stack.length-1){ H.idx++; restore(H.stack[H.idx]); t
 function afterChange(){ renderLayers(); renderFeaturePanel(); renderEditBar(); if(!$('#attr').hidden) renderAttrTable(); scheduleSave(); }
 let saveT=null;
 function scheduleSave(){ clearTimeout(saveT); if(typeof saveState==='function'&&S.projId) saveState('saving'); saveT=setTimeout(()=>{ if(typeof persistProject==='function'&&S.projId) persistProject(); else { try{ localStorage.setItem('geoprancha:auto',JSON.stringify(projectObj())); }catch(e){} } },1200); }
-function projectObj(){ const v=map.getView(); return {app:'GeoPrancha',version:2,id:S.projId,name:S.projName,crs:S.crs,view:{center:v.getCenter(),resolution:v.getResolution()},basemap:S.basemap,baseOpacity:S.baseOpacity,customXYZ:S.customXYZ,activeId:S.activeId,
+function projectObj(){ const v=map.getView(); return {app:'GeoCroqui',version:2,id:S.projId,name:S.projName,crs:S.crs,view:{center:v.getCenter(),resolution:v.getResolution()},basemap:S.basemap,baseOpacity:S.baseOpacity,customXYZ:S.customXYZ,activeId:S.activeId,
   layers:S.layers.map(L=>isVec(L)?({id:L.id,name:L.name,visible:L.visible,opacity:L.opacity,style:L.style,fc:gjson.writeFeaturesObject(L.source.getFeatures())}):({id:L.id,type:'raster',name:L.name,visible:L.visible,opacity:L.opacity})),layout:S.layout}; }
 function clearProject(){ S.layers.forEach(L=>map.removeLayer(L.olLayer)); S.layers=[]; S.activeId=null; I.select.getFeatures().clear(); clearMeasures(); }
 function loadProject(p,rasters=[]){ clearProject(); S.projId=p.id||uid(); S.projName=p.name||'Projeto'; $('#projName').value=S.projName;
