@@ -279,7 +279,9 @@ function createVectorLayer(o={}){
   L.olLayer=new ol.layer.Vector({source:L.source,style:makeStyleFn(L),visible:L.visible,opacity:L.opacity,updateWhileInteracting:true,updateWhileAnimating:true});
   if(o.features){ o.features.forEach(ensureFid); L.source.addFeatures(o.features); }
   S.layers.push(L); map.addLayer(L.olLayer); restack(); if(o.activate!==false) S.activeId=L.id; renderLayers(); refreshSnaps(); return L; }
-function createRasterLayer(name,olLayer,o={}){ const L={id:o.id||uid(),type:'raster',name,visible:o.visible!==false,opacity:o.opacity??1,olLayer}; olLayer.setVisible(L.visible); olLayer.setOpacity(L.opacity); S.layers.push(L); map.addLayer(olLayer); restack(); S.activeId=L.id; renderLayers(); S.mapVersion++; return L; }
+function createRasterLayer(name,olLayer,o={}){ const L={id:o.id||uid(),type:'raster',name,visible:o.visible!==false,opacity:o.opacity??1,olLayer}; olLayer.setVisible(L.visible); olLayer.setOpacity(L.opacity);
+  /* imagem nova entra abaixo de todas as camadas vetoriais (o desenho fica por cima); ao reabrir projeto, mantém a ordem salva */
+  const iv=o.id?-1:S.layers.findIndex(isVec); if(iv<0) S.layers.push(L); else S.layers.splice(iv,0,L); map.addLayer(olLayer); restack(); S.activeId=L.id; renderLayers(); S.mapVersion++; return L; }
 function restack(){ S.layers.forEach((L,i)=>L.olLayer.setZIndex(10+i)); }
 function styleChanged(L){ L._base=null; L.olLayer.changed(); S.mapVersion++; scheduleSave(); if(I.select) I.select.getFeatures().forEach(f=>f.changed()); }
 function removeLayer(L){ map.removeLayer(L.olLayer); S.layers=S.layers.filter(x=>x!==L); if(S.activeId===L.id) S.activeId=S.layers.length?S.layers[S.layers.length-1].id:null; clearSelection(); renderLayers(); refreshSnaps(); commit(); }

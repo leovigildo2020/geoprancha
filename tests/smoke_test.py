@@ -117,6 +117,8 @@ async def main():
             const e=R.src.extent, p=S.layers.find(L=>L.type==='vector'&&L.source.getFeatures().some(f=>f.getGeometry().getType()==='Polygon')).source.getExtent();
             return {inside:e[0]<=p[0]&&e[1]<=p[1]&&e[2]>=p[2]&&e[3]>=p[3], code:R.src.code, crs:S.crs, w:e[2]-e[0]}; })()""")
         check(ok['inside'] and ok['code'] == ok['crs'], f"importa GeoPDF como fundo georreferenciado ({ok['code']}, {ok['w']:.0f} m de largura)")
+        below = await pg.evaluate("(()=>{ const R=S.layers.filter(L=>L.type==='raster').pop(); return S.layers.filter(L=>L.type==='vector').every(V=>V.olLayer.getZIndex()>R.olLayer.getZIndex()); })()")
+        check(below, 'GeoPDF importado fica abaixo das camadas de desenho')
 
         # celular (tela de toque): barra de edição substitui atalhos de teclado
         tctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
